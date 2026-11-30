@@ -63,6 +63,12 @@ def main() -> int:
     print("\n================ PARSED JSON ================")
     print(json.dumps(result["analysis"], indent=2, ensure_ascii=False))
     print("=============================================\n")
+    warnings = result["analysis"].get("quality_warnings") or []
+    if warnings:
+        print("QUALITY WARNINGS:")
+        for w in warnings:
+            print(f"  - {w}")
+        print()
     print(f"PDF kept at: {result['pdf_path']}")
 
     if args.email:

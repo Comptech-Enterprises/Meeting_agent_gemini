@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EHA | Insights & Analysis Report</title>
-  <link rel="icon" href="data:," />
+  <link rel="icon" type="image/png" href="/static/eha_logo_b.png" />
   <script>
     (function () {
       var t = null;
@@ -16,11 +16,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261116b" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261201" />
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#top" aria-label="EHA Insights & Analysis Report home"><span class="brand-mark">EHA</span><span class="brand-name">Insights & Analysis Report</span></a>
+    <a class="brand" href="#top" aria-label="EHA Insights & Analysis Report home">
+      <img class="brand-logo logo-light" src="/static/eha_logo_b.png" alt="Employee Happiness Awards 2026" />
+      <img class="brand-logo logo-dark" src="/static/eha_logo.png" alt="Employee Happiness Awards 2026" />
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-name">Insights &amp; Analysis Report</span>
+    </a>
     <nav class="nav" aria-label="Sections">
       <a class="pill" href="#new-title">New analysis</a>
       <a class="pill" href="#history-panel" id="nav-history" hidden>Recent reports</a>
@@ -37,13 +42,13 @@
   <main class="page" id="top">
     <section class="hero">
       <h1>
-        <span class="w" style="--i:0">Judging</span>
-        <span class="w" style="--i:1">Session.</span><br />
-        <span class="w" style="--i:2">Get</span>
+        <span class="w" style="--i:0">Workplace</span>
+        <span class="w" style="--i:1">Analysis.</span><br />
+        <span class="w" style="--i:2">Clear</span>
         <span class="w" style="--i:3">EHA</span>
         <span class="w accent" style="--i:4">Insights.</span>
       </h1>
-      <p class="hero-sub">Evidence-based analysis across the 6 employee lifecycle pillars, impact metrics, and jury insights.</p>
+      <p class="hero-sub">Practical feedback on employee initiatives, reported results, and next steps.</p>
     </section>
 
     <div class="grid">
@@ -63,21 +68,21 @@
           </div>
 
           <div class="options-group">
-            <label class="toggle-control" title="Target 360p resolution. Slashes upload bandwidth while preserving sharp slide readability.">
+            <label class="toggle-control" title="Compresses video to 360p before upload to save data while keeping slides easy to read.">
               <input type="checkbox" id="compress-toggle" checked />
               <span class="toggle-track"></span>
               <span class="toggle-text">
-                <strong>Smart Compress to 360p</strong>
-                <small>Recommended: Faster uploads, legible slide text</small>
+                <strong>Compress video to 360p</strong>
+                <small>Recommended: Faster uploads, clear slides</small>
               </span>
             </label>
 
-            <label class="toggle-control" title="Two-stage agentic scan: maps meeting timeline first, then visually grounds the Six Pillars on key slides.">
+            <label class="toggle-control" title="Reviews the presentation timeline and checks key slides against spoken points.">
               <input type="checkbox" id="agentic-toggle" checked />
               <span class="toggle-track"></span>
               <span class="toggle-text">
-                <strong>Agentic Timeline Grounding</strong>
-                <small>High accuracy: Timestamps & targeted slide verification</small>
+                <strong>Detailed slide review</strong>
+                <small>Checks both spoken points and slide content</small>
               </span>
             </label>
           </div>
@@ -87,7 +92,7 @@
               <span class="spinner" aria-hidden="true"></span>
               <span class="btn-label">Generate report</span>
             </button>
-            <button id="cancel-btn" type="button" class="btn btn-secondary btn-cancel" title="Cancel document generation" aria-label="Cancel document generation" hidden>
+            <button id="cancel-btn" type="button" class="btn btn-secondary btn-cancel" title="Cancel report generation" aria-label="Cancel report generation" hidden>
               Cancel
             </button>
           </div>
@@ -114,7 +119,10 @@
       <!-- Right: results -->
       <section class="panel results-panel" aria-live="polite">
         <div id="empty" class="empty">
-          <div class="empty-mark">VI</div>
+          <div class="empty-logo-wrap">
+            <img class="empty-logo logo-light" src="/static/eha_logo_b.png" alt="Employee Happiness Awards 2026" />
+            <img class="empty-logo logo-dark" src="/static/eha_logo.png" alt="Employee Happiness Awards 2026" />
+          </div>
           <h3>Your report will appear here</h3>
           <p>Upload a video and select Generate report to get started.</p>
         </div>
@@ -133,7 +141,7 @@
             </div>
           </div>
 
-          <!-- Section 1: Company Information Details Block -->
+          <!-- Company Information (unnumbered intro block) -->
           <div class="tiles" id="r-tiles"></div>
 
           <div class="actions">
@@ -158,28 +166,28 @@
             <div id="email-status" class="email-status" role="status" hidden></div>
           </div>
 
-          <!-- Section 2: Executive Overview -->
+          <!-- 1. Executive Overview -->
           <div id="r-executive-overview-wrap" class="report-section-block" hidden>
-            <h3 class="section">2. Executive Overview</h3>
+            <h3 class="section">1. Executive Overview</h3>
             <div id="r-executive-overview" class="summary eha-overview-text"></div>
           </div>
 
-          <!-- Section 3: Employee Initiatives & Practices -->
+          <!-- 2. Employee Initiatives & Practices -->
           <div id="r-pillars-wrap" class="report-section-block" hidden>
-            <h3 class="section">3. Employee Initiatives &amp; Practices</h3>
-            <p class="section-sub">Analysis of the organisation's initiatives, programmes and workplace practices, structured around the relevant employee lifecycle pillars:</p>
+            <h3 class="section">2. Employee Initiatives &amp; Practices</h3>
+            <p class="section-sub">Initiatives and practices shared in the presentation, grouped by the relevant employee lifecycle pillars.</p>
             <div id="r-pillars" class="pillars-container"></div>
           </div>
 
-          <!-- Section 4: Key Findings & Impact -->
+          <!-- 3. Key Findings & Impact -->
           <div id="r-impact-wrap" class="report-section-block" hidden>
             <div class="section-header-row">
-              <h3 class="section">4. Key Findings &amp; Impact</h3>
-              <span class="disclaimer-badge">Organisation-Reported Findings</span>
+              <h3 class="section">3. Key Findings &amp; Impact</h3>
+              <span class="disclaimer-badge">As Reported by the Organisation</span>
             </div>
             <div id="r-outcomes-table-wrap" class="eha-table-wrap"></div>
             <div id="r-survey-wrap" class="impact-subblock" hidden>
-              <h4 class="subblock-title">Employee Survey Results &amp; Qualitative Feedback</h4>
+              <h4 class="subblock-title">Employee Survey Results &amp; Feedback</h4>
               <p id="r-survey-text" class="subblock-content"></p>
             </div>
             <div id="r-progress-wrap" class="impact-subblock" hidden>
@@ -188,26 +196,26 @@
             </div>
           </div>
 
-          <!-- Section 5: Feedback & Next Steps -->
+          <!-- 4. Feedback & Next Steps -->
           <div id="r-feedback-wrap" class="report-section-block" hidden>
-            <h3 class="section">5. Feedback &amp; Next Steps</h3>
-            <div id="r-jury-wrap" class="feedback-subblock" hidden>
-              <div class="feedback-badge-header jury">Jury Observations &amp; Q&amp;A Discussions</div>
-              <div id="r-jury-list" class="jury-list"></div>
+            <h3 class="section">4. Feedback &amp; Next Steps</h3>
+            <div id="r-obs-wrap" class="feedback-subblock" hidden>
+              <div class="feedback-badge-header">Key Observations</div>
+              <ul id="r-obs-list" class="fb-list"></ul>
             </div>
-            <div id="r-gaps-wrap" class="feedback-subblock" hidden>
-              <div class="feedback-badge-header gaps">Areas for Evidence Strengthening (Judging Observations)</div>
-              <ul id="r-gaps-list" class="evidence-gaps-list"></ul>
+            <div id="r-opp-wrap" class="feedback-subblock" hidden>
+              <div class="feedback-badge-header">Areas of Opportunity</div>
+              <ul id="r-opp-list" class="fb-list"></ul>
             </div>
-            <div id="r-recs-wrap" class="feedback-subblock" hidden>
-              <div class="feedback-badge-header ai">Strategic Recommendations &amp; Sustainability Roadmap (AI-Generated)</div>
-              <ol id="r-recs-list" class="recs-list"></ol>
+            <div id="r-steps-wrap" class="feedback-subblock" hidden>
+              <div class="feedback-badge-header">Suggested Next Steps</div>
+              <ol id="r-steps-list" class="fb-list"></ol>
             </div>
           </div>
 
-          <!-- Section 6: Conclusion -->
+          <!-- 5. Conclusion -->
           <div id="r-conclusion-wrap" class="report-section-block" hidden>
-            <h3 class="section">6. Conclusion</h3>
+            <h3 class="section">5. Conclusion</h3>
             <div id="r-conclusion" class="conclusion-card"></div>
           </div>
 
@@ -231,10 +239,12 @@
   </main>
 
   <footer class="footer">
-    <span class="footer-brand">Employee Happiness Awards</span>
+    <span class="footer-brand">
+      <img class="footer-logo" src="/static/eha_logo.png" alt="Employee Happiness Awards 2026" />
+    </span>
     <span>Employee Happiness Awards | Confidential</span>
   </footer>
 
-  <script src="/static/app.js?v=20261125"></script>
+  <script src="/static/app.js?v=20261201"></script>
 </body>
 </html>

@@ -43,42 +43,35 @@ class CompanyInfo(BaseModel):
 
 class PillarAnalysisItem(BaseModel):
     pillar_name: str = Field(description="Name of the employee lifecycle pillar, e.g. Attraction & Onboarding, Learning & Growth, Well-being, Leadership & Strategy, Culture, Retention & Exit")
-    initiatives_and_practices: str = Field(description="Evidence-based analysis of the initiatives, programmes, leadership involvement, employee feedback mechanisms, and policies presented under this pillar")
-    supporting_evidence: str = Field(default="", description="Specific supporting evidence citing presentation slides or verbal discussion highlights without raw timestamps")
+    initiatives_and_practices: str = Field(description="Concise paragraph(s) on what was implemented, how it was executed and any distinctive practices, with supporting evidence woven naturally into the text. Detail varies with the pillar's relevance. Do not repeat figures already covered under Key Findings & Impact.")
 
 
 class MeasurableOutcome(BaseModel):
-    metric_name: str = Field(description="Name of metric or KPI, e.g. Employee Retention Rate, eNPS, Training Hours")
-    baseline_or_previous: str = Field(default="Not stated", description="Baseline, previous figure, or target benchmark")
-    achieved_result: str = Field(description="Achieved outcome or current metric figure")
-    context_and_significance: str = Field(default="", description="What the result demonstrates in relation to the initiatives")
+    metric_name: str = Field(description="Name of metric or KPI exactly as presented, e.g. Employee Retention Rate, eNPS, Training Hours")
+    baseline_or_previous: str = Field(default="Not stated", description="Baseline, previous figure or comparison only if explicitly stated in the presentation; otherwise 'Not stated'. Never assume one.")
+    achieved_result: str = Field(description="Reported figure exactly as presented, keeping the presenter's wording and meaning")
+    context_and_significance: str = Field(default="", description="Brief factual context only (e.g. before-and-after vs year-to-date). No causal claims linking initiatives to business outcomes unless the presenter explicitly stated one.")
 
 
 class KeyFindingsAndImpact(BaseModel):
-    measurable_outcomes: list[MeasurableOutcome] = Field(default_factory=list, description="Measurable outcomes and comparative metrics")
-    survey_and_qualitative_feedback: str = Field(default="", description="Employee survey results, satisfaction levels, and qualitative testimonials")
-    progress_against_objectives: str = Field(default="", description="Progress against stated targets (organisation-reported findings)")
-
-
-class JuryObservation(BaseModel):
-    jury_topic_or_question: str = Field(description="Key question, challenge, or topic raised by the jury during Q&A")
-    organisation_response: str = Field(default="", description="How the presenter addressed the question")
-    key_observation: str = Field(default="", description="Jury observation or area where additional evidence was discussed")
+    measurable_outcomes: list[MeasurableOutcome] = Field(default_factory=list, description="Figures reported in the presentation, stated factually")
+    survey_and_qualitative_feedback: str = Field(default="", description="Employee survey results, satisfaction levels, and qualitative testimonials as presented")
+    progress_against_objectives: str = Field(default="", description="Progress against stated targets, as reported by the organisation")
 
 
 class FeedbackAndNextSteps(BaseModel):
-    jury_observations: list[JuryObservation] = Field(default_factory=list, description="Explicit jury observations and Q&A findings")
-    presentation_evidence_gaps: list[str] = Field(default_factory=list, description="Areas where additional data or evidence could strengthen the presentation")
-    ai_recommendations_and_sustainability: list[str] = Field(default_factory=list, description="Constructive AI-generated recommendations and sustainability next steps")
+    key_observations: list[str] = Field(default_factory=list, description="Strengths and noteworthy practices across the applicable employee lifecycle pillars. Not attributed to the jury.")
+    areas_of_opportunity: list[str] = Field(default_factory=list, description="Areas where existing initiatives could be strengthened. Do not assume a practice does not exist because it was not covered.")
+    suggested_next_steps: list[str] = Field(default_factory=list, description="Practical, organisation-specific steps that build on existing initiatives; no entirely new programmes or long-term strategies.")
 
 
 class EHAReportAnalysis(BaseModel):
     company_info: CompanyInfo = Field(default_factory=CompanyInfo)
-    executive_overview: str = Field(description="Executive narrative introducing presentation rationale, objectives, execution approach, and jury Q&A context")
+    executive_overview: str = Field(description="Overview of the organisation, the initiatives presented and the key areas explored in the presentation and Q&A. No jury evaluation or commendation.")
     pillars_analysis: list[PillarAnalysisItem] = Field(default_factory=list, description="Pillar-by-pillar analysis of initiatives and practices")
     key_findings_and_impact: KeyFindingsAndImpact = Field(default_factory=KeyFindingsAndImpact)
     feedback_and_next_steps: FeedbackAndNextSteps = Field(default_factory=FeedbackAndNextSteps)
-    conclusion: str = Field(description="Executive conclusion summarizing key strengths, achievements, and lifecycle pillar alignment")
+    conclusion: str = Field(description="Balanced summary of strengths, demonstrated outcomes and opportunities for continued improvement, in plain language")
     transcript: str = Field(default="", description="Full verbatim transcript with speaker labels")
 
 
@@ -203,7 +196,7 @@ def parse_model_json(text: str) -> dict:
 
 
 def normalize_analysis(data: dict) -> dict:
-    """Normalize and validate arbitrary model output into the EHA 6-section analysis format."""
+    """Normalize and validate arbitrary model output into the EHA report analysis format."""
     def _clean(val: Any, default: str = "") -> str:
         s = str(val or "").strip()
         return s if s else default
@@ -230,10 +223,10 @@ def normalize_analysis(data: dict) -> dict:
         "presenter_name_and_designation": presenter_name_and_designation,
     }
 
-    # Section 2: Executive Overview
+    # 1. Executive Overview
     executive_overview = _clean(data.get("executive_overview") or data.get("summary"))
 
-    # Section 3: Employee Initiatives & Practices (Pillar-wise)
+    # 2. Employee Initiatives & Practices (Pillar-wise)
     raw_pillars = data.get("pillars_analysis") or []
     pillars_analysis = []
     if isinstance(raw_pillars, list):
@@ -241,12 +234,10 @@ def normalize_analysis(data: dict) -> dict:
             if isinstance(p, dict):
                 p_name = _clean(p.get("pillar_name"))
                 p_init = _clean(p.get("initiatives_and_practices"))
-                p_evid = _clean(p.get("supporting_evidence"))
                 if p_name and p_init:
                     pillars_analysis.append({
                         "pillar_name": p_name,
                         "initiatives_and_practices": p_init,
-                        "supporting_evidence": p_evid,
                     })
 
     # If no structured pillars were parsed, fall back to extracting from legacy QA if present
@@ -258,10 +249,9 @@ def normalize_analysis(data: dict) -> dict:
                 pillars_analysis.append({
                     "pillar_name": topic,
                     "initiatives_and_practices": _clean(q_item.get("answer")),
-                    "supporting_evidence": _clean(q_item.get("reasoning")),
                 })
 
-    # Section 4: Key Findings & Impact
+    # 3. Key Findings & Impact
     raw_impact = data.get("key_findings_and_impact") or {}
     if not isinstance(raw_impact, dict):
         raw_impact = {}
@@ -284,36 +274,23 @@ def normalize_analysis(data: dict) -> dict:
         "progress_against_objectives": _clean(raw_impact.get("progress_against_objectives")),
     }
 
-    # Section 5: Feedback & Next Steps
+    # 4. Feedback & Next Steps
     raw_fb = data.get("feedback_and_next_steps") or {}
     if not isinstance(raw_fb, dict):
         raw_fb = {}
 
-    jury_observations = []
-    for jo in raw_fb.get("jury_observations") or []:
-        if isinstance(jo, dict):
-            j_q = _clean(jo.get("jury_topic_or_question"))
-            if j_q:
-                jury_observations.append({
-                    "jury_topic_or_question": j_q,
-                    "organisation_response": _clean(jo.get("organisation_response")),
-                    "key_observation": _clean(jo.get("key_observation")),
-                })
-
-    presentation_evidence_gaps = [
-        _clean(g) for g in raw_fb.get("presentation_evidence_gaps") or [] if _clean(g)
-    ]
-    ai_recommendations = [
-        _clean(r) for r in raw_fb.get("ai_recommendations_and_sustainability") or [] if _clean(r)
-    ]
+    def _clean_list(val: Any) -> list[str]:
+        if not isinstance(val, list):
+            return []
+        return [_clean(v) for v in val if _clean(v)]
 
     feedback_and_next_steps = {
-        "jury_observations": jury_observations,
-        "presentation_evidence_gaps": presentation_evidence_gaps,
-        "ai_recommendations_and_sustainability": ai_recommendations,
+        "key_observations": _clean_list(raw_fb.get("key_observations")),
+        "areas_of_opportunity": _clean_list(raw_fb.get("areas_of_opportunity")),
+        "suggested_next_steps": _clean_list(raw_fb.get("suggested_next_steps")),
     }
 
-    # Section 6: Conclusion
+    # 5. Conclusion
     conclusion = _clean(data.get("conclusion"))
 
     # Transcript
@@ -325,7 +302,7 @@ def normalize_analysis(data: dict) -> dict:
         qa.append({
             "question": f"Pillar: {p['pillar_name']}",
             "answer": p["initiatives_and_practices"],
-            "reasoning": p["supporting_evidence"],
+            "reasoning": "",
             "timestamp": "",
         })
 
@@ -346,6 +323,89 @@ def normalize_analysis(data: dict) -> dict:
         "video_duration": _clean(data.get("video_duration"), "Not available"),
         "language": _clean(data.get("language"), "Not available"),
     }
+
+
+_JURY_RE = re.compile(
+    r"\b(?:jury|judg(?:e|es|ing)|panel\s+(?:commended|praised|noted|observed|evaluated))\b",
+    re.IGNORECASE,
+)
+_BUZZWORD_RE = re.compile(
+    r"\b(?:delve|tapestry|fostering|beacon|pivotal|vital|crucial|showcase|underscore|"
+    r"interplay|intricate|landscape|testament|enduring|unprecedented|exemplary|"
+    r"industry-leading|transformative|holistic|robust|pioneering|sanctuary|"
+    r"architecture|ecosystem)\b",
+    re.IGNORECASE,
+)
+_NEW_PROG_RE = re.compile(
+    r"\b(?:academy|launch\s+a\s+new|introduce\s+a\s+new|create\s+a\s+new|establish\s+a\s+new)\b",
+    re.IGNORECASE,
+)
+
+
+def _report_text_parts(analysis: dict) -> list[str]:
+    """Collect all narrative text fields in the report (excluding transcript)."""
+    parts = [
+        str(analysis.get("executive_overview") or ""),
+        str(analysis.get("conclusion") or ""),
+    ]
+    for p in analysis.get("pillars_analysis") or []:
+        if isinstance(p, dict):
+            parts.append(str(p.get("initiatives_and_practices") or ""))
+    impact = analysis.get("key_findings_and_impact") or {}
+    if isinstance(impact, dict):
+        for mo in impact.get("measurable_outcomes") or []:
+            if isinstance(mo, dict):
+                parts.extend([
+                    str(mo.get("metric_name") or ""),
+                    str(mo.get("baseline_or_previous") or ""),
+                    str(mo.get("achieved_result") or ""),
+                    str(mo.get("context_and_significance") or ""),
+                ])
+        parts.append(str(impact.get("survey_and_qualitative_feedback") or ""))
+        parts.append(str(impact.get("progress_against_objectives") or ""))
+    fb = analysis.get("feedback_and_next_steps") or {}
+    if isinstance(fb, dict):
+        for k in ("key_observations", "areas_of_opportunity", "suggested_next_steps"):
+            for item in fb.get(k) or []:
+                parts.append(str(item or ""))
+    return parts
+
+
+def quality_check(analysis: dict) -> list[str]:
+    """Scan normalized analysis for EHA editorial policy issues. Warnings only; never rewrites."""
+    warnings: list[str] = []
+    full_text = "\n".join(_report_text_parts(analysis))
+
+    jury_hits = sorted({m.group(0).lower() for m in _JURY_RE.finditer(full_text)})
+    if jury_hits:
+        warnings.append(f"Jury/judging reference found in report text: {', '.join(jury_hits)}")
+
+    buzz_hits = sorted({m.group(0).lower() for m in _BUZZWORD_RE.finditer(full_text)})
+    if buzz_hits:
+        warnings.append(f"AI buzzword(s) found in report text: {', '.join(buzz_hits)}")
+
+    transcript = str(analysis.get("transcript") or "")
+    if (
+        re.search(r"\brevenue\b", full_text, re.IGNORECASE)
+        and re.search(r"\bbusiness\s+growth\b", transcript, re.IGNORECASE)
+        and not re.search(r"\brevenue\b", transcript, re.IGNORECASE)
+    ):
+        warnings.append("Report mentions 'revenue' although transcript only states 'business growth'.")
+
+    fb = analysis.get("feedback_and_next_steps") or {}
+    if isinstance(fb, dict):
+        for k in ("key_observations", "areas_of_opportunity", "suggested_next_steps"):
+            if not (fb.get(k) or []):
+                warnings.append(f"Feedback subsection '{k}' is empty.")
+        steps = fb.get("suggested_next_steps") or []
+        if len(steps) > 5:
+            warnings.append(f"Too many suggested_next_steps ({len(steps)} > 5).")
+        for step in steps:
+            m = _NEW_PROG_RE.search(str(step))
+            if m:
+                warnings.append(f"Suggested next step may propose a new programme ('{m.group(0)}'): {step}")
+
+    return warnings
 
 
 # --- Main entry point -----------------------------------------------------------
@@ -432,6 +492,10 @@ def analyze_video(path: Path, ref: dict) -> dict:
     else:
         data = parse_model_json(response.text or "")
     analysis = normalize_analysis(data)
+    warnings = quality_check(analysis)
+    analysis["quality_warnings"] = warnings
+    for w in warnings:
+        log.warning("EHA quality check: %s", w)
     analysis["model"] = used_model
 
     usage = getattr(response, "usage_metadata", None)

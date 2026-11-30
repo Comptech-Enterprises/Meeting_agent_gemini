@@ -1,17 +1,20 @@
 # Employee Happiness Awards (EHA) – Insights & Analysis Report Generator
 
-Upload a virtual judging presentation recording to generate an official, executive-grade **EHA Insights & Analysis Report** across 6 standardized sections, download the full **transcript as `.txt`**, and optionally **email the report (PDF)** to any recipient.
+Upload a presentation and Q&A recording to generate an **EHA Insights & Analysis Report** (company information block plus 5 sections), download the full **transcript as `.txt`**, and optionally **email the report (PDF)** to any recipient.
 
 Stack: FastAPI, `google-genai` (Gemini 3.8 Flash, JSON mode), fpdf2, Brevo API / Gmail SMTP, vanilla HTML5/CSS3/ES6.
 
-## Report Structure (Fixed 6 Sections)
+## Report Structure
 
-1. **Company Information**: Company Name, Award Category, Awards Edition, Industry, Employee Headcount, Year Established, Presenter Name & Designation.
-2. **Executive Overview**: Presentation context, rationale, objectives, execution approach, and jury Q&A focus areas.
-3. **Employee Initiatives & Practices**: Pillar-by-pillar analysis dynamically filtered by award category mapping (Attraction & Onboarding, Learning & Growth, Well-being, Leadership & Strategy, Culture, Retention & Exit).
-4. **Key Findings & Impact**: Measurable outcomes & comparative metrics table, employee survey results, and progress against objectives (organisation-reported findings).
-5. **Feedback & Next Steps**: Strict distinction between Jury Observations & Q&A discussions and AI-generated strategic recommendations for long-term sustainability.
-6. **Conclusion**: Executive synthesis of key strengths, demonstrated achievements, and employee lifecycle pillar alignment.
+An unnumbered **Company Information** block (Company Name, Award Category, Awards Edition, Industry, Employee Headcount, Year Established, Presenter Name & Designation), followed by 5 numbered sections:
+
+1. **Executive Overview**: The organisation, the initiatives presented and the key areas explored in the presentation and Q&A.
+2. **Employee Initiatives & Practices**: Concise pillar-by-pillar write-up (Attraction & Onboarding, Learning & Growth, Well-being, Leadership & Strategy, Culture, Retention & Exit), filtered by award category. Supporting evidence is woven into the text.
+3. **Key Findings & Impact**: Reported figures table (baseline shown only when stated), survey results, and progress against stated objectives.
+4. **Feedback & Next Steps**: Key Observations, Areas of Opportunity, and Suggested Next Steps that build on existing initiatives.
+5. **Conclusion**: Balanced summary of strengths, demonstrated outcomes and opportunities for improvement.
+
+The report is an EHA-led, evidence-based analysis. It is not part of the judging process, and findings are not attributed to the jury.
 
 ## Project layout
 
@@ -20,7 +23,7 @@ app.py                  FastAPI server (serves UI, POST /generate-report, POST /
 pipeline.py             Shared pipeline: Gemini -> EHA JSON -> PDF -> cleanup (try/finally)
 gemini_client.py        Upload video, wait for ACTIVE, prompt + EHA JSON schema normalization
 gemini_prompt_file.txt  Official EHA Gemini prompt template
-pdf_report.py           Unicode-safe EHA PDF generator with 6 sections, tables, logo, and footer
+pdf_report.py           Unicode-safe EHA PDF generator with 5 sections, tables, EHA logo, and footer
 emailer.py              Email sender supporting Brevo API or Gmail SMTP
 config.py               Category-to-pillar mappings, EHA constants, model configuration
 static/                 Client-facing dashboard (index.html, styles.css, app.js)

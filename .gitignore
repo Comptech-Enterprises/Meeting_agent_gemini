@@ -12,3 +12,4 @@ brag-output/
 *.mkv
 *.webm
 *.m4v
+.DS_Store
