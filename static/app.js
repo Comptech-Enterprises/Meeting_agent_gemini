@@ -223,7 +223,7 @@
       createdEl.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>Created: ${esc(createdStr)}</span>`;
     }
 
-    // Section 1: Company Details Block (7 fields)
+    // Company details block (unnumbered, 7 fields)
     const tiles = [
       ["Company Name", companyName],
       ["Award Category", awardCategory],
@@ -238,7 +238,7 @@
 
     resetEmailBox();
 
-    // Section 2: Executive Overview
+    // 1. Executive Overview
     const execWrap = $("r-executive-overview-wrap");
     const execTextEl = $("r-executive-overview");
     const overview = a.executive_overview || a.summary || r.summary || "";
@@ -247,7 +247,7 @@
       execTextEl.textContent = overview;
     }
 
-    // Section 3: Employee Initiatives & Practices (Pillars)
+    // 2. Employee Initiatives & Practices (Pillars)
     const pillarsWrap = $("r-pillars-wrap");
     const pillarsEl = $("r-pillars");
     const pillars = a.pillars_analysis || r.pillars_analysis || [];
@@ -257,11 +257,9 @@
         pillarsEl.innerHTML = pillars.map(p => `
           <div class="pillar-card">
             <div class="pillar-card-header">
-              <span class="pillar-badge">Pillar</span>
               <span class="pillar-title">${esc(p.pillar_name)}</span>
             </div>
             <div class="pillar-body">${esc(p.initiatives_and_practices)}</div>
-            ${p.supporting_evidence ? `<div class="pillar-evidence"><strong>Supporting Evidence:</strong> ${esc(p.supporting_evidence)}</div>` : ""}
           </div>
         `).join("");
       } else {
@@ -269,7 +267,7 @@
       }
     }
 
-    // Section 4: Key Findings & Impact
+    // 3. Key Findings & Impact
     const impactWrap = $("r-impact-wrap");
     const impact = a.key_findings_and_impact || r.key_findings_and_impact || {};
     const outcomes = impact.measurable_outcomes || [];
@@ -289,9 +287,9 @@
               <thead>
                 <tr>
                   <th>Metric / KPI</th>
-                  <th>Baseline / Target</th>
-                  <th>Achieved Outcome</th>
-                  <th>Context &amp; Significance</th>
+                  <th>Baseline / Comparison</th>
+                  <th>Reported Result</th>
+                  <th>Context</th>
                 </tr>
               </thead>
               <tbody>
@@ -327,46 +325,26 @@
       }
     }
 
-    // Section 5: Feedback & Next Steps
+    // 4. Feedback & Next Steps
     const fbWrap = $("r-feedback-wrap");
     const fb = a.feedback_and_next_steps || r.feedback_and_next_steps || {};
-    const juryList = fb.jury_observations || [];
-    const gapsList = fb.presentation_evidence_gaps || [];
-    const recsList = fb.ai_recommendations_and_sustainability || [];
+    const obsList = fb.key_observations || [];
+    const oppList = fb.areas_of_opportunity || [];
+    const stepsList = fb.suggested_next_steps || [];
 
     if (fbWrap) {
-      const hasFb = juryList.length > 0 || gapsList.length > 0 || recsList.length > 0;
-      fbWrap.hidden = !hasFb;
-
-      const juryWrap = $("r-jury-wrap");
-      const juryEl = $("r-jury-list");
-      if (juryWrap && juryEl) {
-        juryWrap.hidden = juryList.length === 0;
-        juryEl.innerHTML = juryList.map(j => `
-          <div class="jury-item">
-            <div class="jury-q">Q / Topic: ${esc(j.jury_topic_or_question)}</div>
-            ${j.organisation_response ? `<div class="jury-resp"><strong>Response:</strong> ${esc(j.organisation_response)}</div>` : ""}
-            ${j.key_observation ? `<div class="jury-obs"><strong>Jury Observation:</strong> ${esc(j.key_observation)}</div>` : ""}
-          </div>
-        `).join("");
-      }
-
-      const gapsWrap = $("r-gaps-wrap");
-      const gapsEl = $("r-gaps-list");
-      if (gapsWrap && gapsEl) {
-        gapsWrap.hidden = gapsList.length === 0;
-        gapsEl.innerHTML = gapsList.map(g => `<li>${esc(g)}</li>`).join("");
-      }
-
-      const recsWrap = $("r-recs-wrap");
-      const recsEl = $("r-recs-list");
-      if (recsWrap && recsEl) {
-        recsWrap.hidden = recsList.length === 0;
-        recsEl.innerHTML = recsList.map(rec => `<li>${esc(rec)}</li>`).join("");
-      }
+      fbWrap.hidden = !(obsList.length || oppList.length || stepsList.length);
+      [["r-obs", obsList], ["r-opp", oppList], ["r-steps", stepsList]].forEach(([id, list]) => {
+        const wrap = $(id + "-wrap");
+        const el = $(id + "-list");
+        if (wrap && el) {
+          wrap.hidden = list.length === 0;
+          el.innerHTML = list.map(x => `<li>${esc(x)}</li>`).join("");
+        }
+      });
     }
 
-    // Section 6: Conclusion
+    // 5. Conclusion
     const concWrap = $("r-conclusion-wrap");
     const concEl = $("r-conclusion");
     const conclusion = a.conclusion || r.conclusion || "";

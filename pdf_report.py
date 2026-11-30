@@ -1,12 +1,11 @@
 """Generate the official EHA (Employee Happiness Awards) Insights & Analysis Report with fpdf2.
 
-Structured into 6 fixed sections:
-1. Company Information
-2. Executive Overview
-3. Employee Initiatives & Practices (Pillar-wise analysis)
-4. Key Findings & Impact (Measurable outcomes table, survey results, targets)
-5. Feedback & Next Steps (Jury observations vs. AI-generated strategic recommendations)
-6. Conclusion
+An unnumbered Company Information block, followed by 5 numbered sections:
+1. Executive Overview
+2. Employee Initiatives & Practices (Pillar-wise analysis)
+3. Key Findings & Impact (Measurable outcomes table, survey results, progress)
+4. Feedback & Next Steps (Key observations, areas of opportunity, suggested next steps)
+5. Conclusion
 """
 from __future__ import annotations
 
@@ -26,10 +25,9 @@ log = logging.getLogger(__name__)
 # Official EHA Palette
 CHARCOAL = (30, 41, 59)     # #1E293B
 OFFWHITE = (248, 250, 252)  # #F8FAFC
-AMBER = (217, 119, 6)       # #D97706 warm gold/amber
-AMBER_BG = (254, 243, 199)  # #FEF3C7 subtle amber fill
-TEAL = (13, 148, 136)       # #0D9488
-TEAL_BG = (204, 251, 241)   # #CCFBF1
+EHA_YELLOW = (247, 221, 8)       # #F7DD08 official EHA yellow (sampled from the logo)
+EHA_YELLOW_BG = (254, 249, 219)  # #FEF9DB light yellow tint for badges
+ROW_ALT = (248, 250, 252)        # #F8FAFC zebra row for tables
 MUTED = (100, 116, 139)     # #64748B
 LINE = (226, 232, 240)      # #E2E8F0
 SLATE_LIGHT = (203, 213, 225)
@@ -121,46 +119,54 @@ class ReportPDF(FPDF):
         self.cell(0, 6, self.t(f"Page {self.page_no()} of {{nb}}"), align="R")
 
 
+def _resolve_logo(logo_path: Path | None = None) -> Path | None:
+    """Logo resolution: passed path -> config -> static/eha_logo.png -> logo.png."""
+    if logo_path and Path(logo_path).is_file():
+        return Path(logo_path)
+    for candidate in [
+        config.EHA_LOGO_PATH,
+        config.STATIC_DIR / "eha_logo.png",
+        config.BASE_DIR / "EHA - Logo 2026 W.png",
+        config.BASE_DIR / "EHA - Logo 2026 B.png",
+        config.STATIC_DIR / "logo.png",
+        config.BASE_DIR / "logo.png",
+        config.STATIC_DIR / "customer_logo.png",
+    ]:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def _title_block(pdf: ReportPDF, company: str, logo_path: Path | None = None) -> None:
     pdf.set_fill_color(*CHARCOAL)
     pdf.rect(0, 0, pdf.w, 46, style="F")
-    pdf.set_fill_color(*AMBER)
+    pdf.set_fill_color(*EHA_YELLOW)
     pdf.rect(0, 46, pdf.w, 1.6, style="F")
 
-    # Logo resolution: passed path -> config -> static/eha_logo.png -> logo.png
-    logo = logo_path
-    if not logo:
-        for candidate in [
-            config.EHA_LOGO_PATH,
-            config.STATIC_DIR / "eha_logo.png",
-            config.STATIC_DIR / "logo.png",
-            config.BASE_DIR / "logo.png",
-            config.STATIC_DIR / "customer_logo.png",
-        ]:
-            if candidate.is_file():
-                logo = candidate
-                break
-
+    logo = _resolve_logo(logo_path)
     has_logo = False
-    if logo and logo.is_file():
+    logo_h = 34
+    logo_w = 45
+    if logo:
         try:
-            pdf.image(str(logo), x=pdf.w - 55, y=9, w=35)
+            # Official logo is 4:3-ish; fit it by height so it never overflows the header band.
+            pdf.image(str(logo), x=pdf.w - 20 - logo_w, y=6, h=logo_h)
             has_logo = True
         except Exception as exc:
             log.warning("Could not render logo %s: %s", logo, exc)
 
     if not has_logo:
-        # Render a clean, crisp EHA emblem badge in top right
+        # Fallback badge if the logo file is missing
         bx = pdf.w - 55
         by = 10
-        pdf.set_draw_color(*AMBER)
+        pdf.set_draw_color(*EHA_YELLOW)
         pdf.set_line_width(0.8)
         pdf.set_fill_color(*CHARCOAL)
         pdf.rect(bx, by, 35, 26, style="DF")
         pdf.set_line_width(0.2)
         pdf.set_xy(bx, by + 4)
         pdf.font("B", 13)
-        pdf.set_text_color(*AMBER)
+        pdf.set_text_color(*EHA_YELLOW)
         pdf.cell(35, 6, pdf.t("EHA"), align="C")
         pdf.set_xy(bx, by + 12)
         pdf.font("", 6.5)
@@ -170,19 +176,19 @@ def _title_block(pdf: ReportPDF, company: str, logo_path: Path | None = None) ->
     # Header category & company title
     pdf.set_xy(20, 11)
     pdf.font("B", 8.5)
-    pdf.set_text_color(*AMBER)
+    pdf.set_text_color(*EHA_YELLOW)
     pdf.cell(0, 5, pdf.t("EHA | INSIGHTS & ANALYSIS REPORT"), new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_x(20)
     pdf.set_text_color(*OFFWHITE)
-    title_w = pdf.w - 80
-    pdf.font("B", 20 if len(company) <= 30 else 16)
+    title_w = pdf.w - 20 - logo_w - 20 - 6
+    pdf.font("B", 20 if len(company) <= 24 else 15)
     pdf.multi_cell(title_w, 8.5, pdf.t(company), align="L", new_x="LMARGIN", new_y="NEXT")
     pdf.set_y(54)
 
 
 def _details_block(pdf: ReportPDF, details: list[tuple[str, str]]) -> None:
-    """Render Section 1: Company Information."""
+    """Render the (unnumbered) Company Information block."""
     w = pdf.w - 40
     col_w = w / 2
     top = pdf.get_y()
@@ -193,6 +199,8 @@ def _details_block(pdf: ReportPDF, details: list[tuple[str, str]]) -> None:
     pdf.set_fill_color(*OFFWHITE)
     pdf.set_draw_color(*LINE)
     pdf.rect(20, top, w, total_h, style="DF")
+    pdf.set_fill_color(*EHA_YELLOW)
+    pdf.rect(20, top, 1.4, total_h, style="F")
 
     for i, (label, value) in enumerate(details):
         x = 24 + (i % 2) * col_w
@@ -217,15 +225,49 @@ def _section_heading(pdf: ReportPDF, number: str, title: str) -> None:
     pdf.set_text_color(*CHARCOAL)
     pdf.cell(0, 7, pdf.t(f"{number}. {title}"), new_x="LMARGIN", new_y="NEXT")
     y = pdf.get_y() + 0.5
-    pdf.set_fill_color(*AMBER)
+    pdf.set_fill_color(*EHA_YELLOW)
     pdf.rect(20, y, 16, 1.2, style="F")
     pdf.set_y(y + 5)
+
+
+def _subheading(pdf: ReportPDF, text: str, min_space: float = 35) -> None:
+    """Charcoal sub-heading with a small yellow marker (readable on white)."""
+    if pdf.get_y() > pdf.h - min_space:
+        pdf.add_page()
+    y = pdf.get_y()
+    pdf.set_fill_color(*EHA_YELLOW)
+    pdf.rect(20, y + 1.2, 2.4, 3.6, style="F")
+    pdf.set_x(25)
+    pdf.font("B", 9.8)
+    pdf.set_text_color(*CHARCOAL)
+    pdf.cell(0, 6, pdf.t(text), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(1)
+
+
+def _bullet_list(pdf: ReportPDF, items: list[str], numbered: bool = False) -> None:
+    w = pdf.w - 40
+    for i, item in enumerate(items, 1):
+        if pdf.get_y() > pdf.h - 30:
+            pdf.add_page()
+        y = pdf.get_y()
+        pdf.font("", 9.5)
+        pdf.set_text_color(*CHARCOAL)
+        if numbered:
+            pdf.set_xy(20, y)
+            pdf.cell(6, 5.4, pdf.t(f"{i}."))
+        else:
+            pdf.set_fill_color(*EHA_YELLOW)
+            pdf.rect(21, y + 2, 1.8, 1.8, style="F")
+        pdf.set_xy(26, y)
+        pdf.multi_cell(w - 6, 5.4, pdf.t(item), align="L", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(1.5)
+    pdf.ln(2)
 
 
 def _render_executive_overview(pdf: ReportPDF, overview: str) -> None:
     if not overview:
         return
-    _section_heading(pdf, "2", "Executive Overview")
+    _section_heading(pdf, "1", "Executive Overview")
     w = pdf.w - 40
     pdf.font("", 10)
     pdf.set_text_color(*CHARCOAL)
@@ -241,17 +283,15 @@ def _render_executive_overview(pdf: ReportPDF, overview: str) -> None:
 def _render_pillars(pdf: ReportPDF, pillars: list[dict], category: str | None = None) -> None:
     if not pillars:
         return
-    _section_heading(pdf, "3", "Employee Initiatives & Practices")
+    _section_heading(pdf, "2", "Employee Initiatives & Practices")
     w = pdf.w - 40
 
-    # Brief intro guideline
     pdf.font("", 9)
     pdf.set_text_color(*MUTED)
     pdf.multi_cell(
         w, 4.8,
-        pdf.t("Evidence-based analysis of the organisation's initiatives, programmes, and workplace practices, "
-              "structured around the applicable employee lifecycle pillars based on the category and presentation content:"),
-        align="L", new_x="LMARGIN", new_y="NEXT"
+        pdf.t("Initiatives and practices shared in the presentation, grouped by the relevant employee lifecycle pillars."),
+        align="L", new_x="LMARGIN", new_y="NEXT",
     )
     pdf.ln(4)
 
@@ -261,190 +301,127 @@ def _render_pillars(pdf: ReportPDF, pillars: list[dict], category: str | None = 
 
         pillar_name = item.get("pillar_name") or "Employee Lifecycle Pillar"
         practices = item.get("initiatives_and_practices") or ""
-        evidence = item.get("supporting_evidence") or ""
 
-        # Pillar Badge Header
-        pdf.set_fill_color(*TEAL_BG)
-        pdf.set_draw_color(*TEAL)
-        pdf.rect(20, pdf.get_y(), w, 7.5, style="DF")
-        pdf.set_x(23)
+        # Pillar badge: light yellow tint, yellow accent bar, charcoal text
+        y = pdf.get_y()
+        pdf.set_fill_color(*EHA_YELLOW_BG)
+        pdf.rect(20, y, w, 7.5, style="F")
+        pdf.set_fill_color(*EHA_YELLOW)
+        pdf.rect(20, y, 1.6, 7.5, style="F")
+        pdf.set_xy(24, y)
         pdf.font("B", 10)
-        pdf.set_text_color(*TEAL)
-        pdf.cell(w - 6, 7.5, pdf.t(f"Pillar: {pillar_name}"), align="L", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(*CHARCOAL)
+        pdf.cell(w - 6, 7.5, pdf.t(pillar_name), align="L", new_x="LMARGIN", new_y="NEXT")
         pdf.ln(2.5)
 
-        # Initiatives & Practices Content
         pdf.font("", 9.5)
         pdf.set_text_color(*CHARCOAL)
         pdf.multi_cell(w, 5.4, pdf.t(practices), align="L", new_x="LMARGIN", new_y="NEXT")
-
-        # Supporting Evidence callout
-        if evidence:
-            pdf.ln(1.5)
-            y0 = pdf.get_y()
-            pdf.font("", 8.5)
-            pdf.set_text_color(*MUTED)
-            pdf.set_x(24)
-            pdf.multi_cell(w - 5, 4.6, pdf.t(f"Supporting Evidence: {evidence}"), align="L", new_x="LMARGIN", new_y="NEXT")
-            pdf.set_fill_color(*SLATE_LIGHT)
-            pdf.rect(20, y0, 1.2, pdf.get_y() - y0, style="F")
-
         pdf.ln(5)
 
 
 def _render_key_findings_and_impact(pdf: ReportPDF, impact: dict) -> None:
     if not impact:
         return
-    _section_heading(pdf, "4", "Key Findings & Impact")
+    _section_heading(pdf, "3", "Key Findings & Impact")
     w = pdf.w - 40
 
     outcomes = impact.get("measurable_outcomes") or []
     if outcomes:
-        pdf.font("B", 9.5)
-        pdf.set_text_color(*TEAL)
-        pdf.cell(0, 6, pdf.t("Demonstrated Outcomes & Comparative Metrics (Organisation-Reported)"), new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(1.5)
+        _subheading(pdf, "Reported Outcomes & Comparative Figures", min_space=50)
 
-        # Table rendering with fpdf2
+        # Set every style explicitly. fpdf2 tables inherit the *current* fill/text/draw
+        # colours, which previously leaked the orange heading bar into the table body.
+        pdf.set_fill_color(255, 255, 255)
+        pdf.set_text_color(*CHARCOAL)
+        pdf.set_draw_color(*LINE)
+        pdf.font("", 9)
         try:
             head_style = FontFace(color=CHARCOAL, fill_color=SLATE_HEADER, emphasis="B")
             with pdf.table(
-                col_widths=(44, 30, 36, 60),
+                col_widths=(42, 32, 32, 64),
                 headings_style=head_style,
                 text_align=("LEFT", "LEFT", "LEFT", "LEFT"),
-                line_height=5.2,
+                line_height=5.4,
+                borders_layout="HORIZONTAL_LINES",
+                cell_fill_color=ROW_ALT,
+                cell_fill_mode="ROWS",
             ) as table:
                 header = table.row()
-                header.cell(pdf.t("Metric / KPI"))
-                header.cell(pdf.t("Baseline / Target"))
-                header.cell(pdf.t("Achieved Result"))
-                header.cell(pdf.t("Significance & Context"))
+                header.cell(pdf.t("Metric"))
+                header.cell(pdf.t("Baseline / Comparison"))
+                header.cell(pdf.t("Reported Result"))
+                header.cell(pdf.t("Context"))
 
-                for i, row_data in enumerate(outcomes):
+                for row_data in outcomes:
                     row = table.row()
                     row.cell(pdf.t(row_data.get("metric_name") or ""))
                     row.cell(pdf.t(row_data.get("baseline_or_previous") or "Not stated"))
                     row.cell(pdf.t(row_data.get("achieved_result") or ""))
                     row.cell(pdf.t(row_data.get("context_and_significance") or ""))
-            pdf.ln(4)
+            pdf.ln(5)
         except Exception as exc:
             log.warning("Table layout fallback triggered: %s", exc)
+            pdf.set_text_color(*CHARCOAL)
             for row_data in outcomes:
                 pdf.font("B", 9)
-                pdf.set_text_color(*CHARCOAL)
                 pdf.cell(w, 5, pdf.t(f"• {row_data.get('metric_name')}: {row_data.get('achieved_result')} (Baseline: {row_data.get('baseline_or_previous')})"), new_x="LMARGIN", new_y="NEXT")
             pdf.ln(3)
 
     survey = impact.get("survey_and_qualitative_feedback")
     if survey:
-        if pdf.get_y() > pdf.h - 45:
-            pdf.add_page()
-        pdf.font("B", 9.5)
-        pdf.set_text_color(*TEAL)
-        pdf.cell(0, 6, pdf.t("Employee Survey Results & Qualitative Feedback"), new_x="LMARGIN", new_y="NEXT")
+        _subheading(pdf, "Employee Survey Results & Feedback", min_space=45)
         pdf.font("", 9.5)
         pdf.set_text_color(*CHARCOAL)
-        pdf.multi_cell(w, 5.2, pdf.t(survey), align="L", new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(w, 5.4, pdf.t(survey), align="L", new_x="LMARGIN", new_y="NEXT")
         pdf.ln(4)
 
     progress = impact.get("progress_against_objectives")
     if progress:
-        if pdf.get_y() > pdf.h - 45:
-            pdf.add_page()
-        pdf.font("B", 9.5)
-        pdf.set_text_color(*TEAL)
-        pdf.cell(0, 6, pdf.t("Progress Against Stated Objectives"), new_x="LMARGIN", new_y="NEXT")
+        _subheading(pdf, "Progress Against Stated Objectives", min_space=45)
         pdf.font("", 9.5)
         pdf.set_text_color(*CHARCOAL)
-        pdf.multi_cell(w, 5.2, pdf.t(progress), align="L", new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(w, 5.4, pdf.t(progress), align="L", new_x="LMARGIN", new_y="NEXT")
         pdf.ln(5)
 
 
 def _render_feedback_and_next_steps(pdf: ReportPDF, fb: dict) -> None:
     if not fb:
         return
-    _section_heading(pdf, "5", "Feedback & Next Steps")
-    w = pdf.w - 40
+    observations = fb.get("key_observations") or []
+    opportunities = fb.get("areas_of_opportunity") or []
+    next_steps = fb.get("suggested_next_steps") or []
+    if not (observations or opportunities or next_steps):
+        return
 
-    jury_obs = fb.get("jury_observations") or []
-    if jury_obs:
-        pdf.font("B", 9.5)
-        pdf.set_text_color(*TEAL)
-        pdf.cell(0, 6, pdf.t("Jury Observations & Judging Discussions"), new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(1)
+    _section_heading(pdf, "4", "Feedback & Next Steps")
 
-        for jo in jury_obs:
-            if pdf.get_y() > pdf.h - 40:
-                pdf.add_page()
-            q = jo.get("jury_topic_or_question") or ""
-            resp = jo.get("organisation_response") or ""
-            obs = jo.get("key_observation") or ""
-
-            pdf.font("B", 9)
-            pdf.set_text_color(*CHARCOAL)
-            pdf.multi_cell(w, 5, pdf.t(f"• Question / Discussion: {q}"), align="L", new_x="LMARGIN", new_y="NEXT")
-
-            if resp:
-                pdf.set_x(26)
-                pdf.font("", 8.8)
-                pdf.set_text_color(*MUTED)
-                pdf.multi_cell(w - 6, 4.6, pdf.t(f"Response: {resp}"), align="L", new_x="LMARGIN", new_y="NEXT")
-
-            if obs:
-                pdf.set_x(26)
-                pdf.font("I", 8.8)
-                pdf.set_text_color(*TEAL)
-                pdf.multi_cell(w - 6, 4.6, pdf.t(f"Jury Observation: {obs}"), align="L", new_x="LMARGIN", new_y="NEXT")
-            pdf.ln(2.5)
-        pdf.ln(3)
-
-    evidence_gaps = fb.get("presentation_evidence_gaps") or []
-    if evidence_gaps:
-        if pdf.get_y() > pdf.h - 35:
-            pdf.add_page()
-        pdf.font("B", 9.5)
-        pdf.set_text_color(*AMBER)
-        pdf.cell(0, 6, pdf.t("Areas for Evidence Strengthening (Judging Observations)"), new_x="LMARGIN", new_y="NEXT")
-        pdf.font("", 9)
-        pdf.set_text_color(*CHARCOAL)
-        for gap in evidence_gaps:
-            pdf.multi_cell(w, 4.8, pdf.t(f"• {gap}"), align="L", new_x="LMARGIN", new_y="NEXT")
-            pdf.ln(1)
-        pdf.ln(3)
-
-    recs = fb.get("ai_recommendations_and_sustainability") or []
-    if recs:
-        if pdf.get_y() > pdf.h - 45:
-            pdf.add_page()
-        pdf.font("B", 9.5)
-        pdf.set_text_color(*TEAL)
-        pdf.cell(0, 6, pdf.t("Strategic Recommendations & Sustainability Roadmap (AI-Generated)"), new_x="LMARGIN", new_y="NEXT")
-        pdf.font("", 9)
-        pdf.set_text_color(*CHARCOAL)
-        for i, rec in enumerate(recs, 1):
-            pdf.multi_cell(w, 5, pdf.t(f"{i}. {rec}"), align="L", new_x="LMARGIN", new_y="NEXT")
-            pdf.ln(1.5)
-        pdf.ln(4)
+    if observations:
+        _subheading(pdf, "Key Observations")
+        _bullet_list(pdf, observations)
+    if opportunities:
+        _subheading(pdf, "Areas of Opportunity")
+        _bullet_list(pdf, opportunities)
+    if next_steps:
+        _subheading(pdf, "Suggested Next Steps")
+        _bullet_list(pdf, next_steps, numbered=True)
 
 
 def _render_conclusion(pdf: ReportPDF, conclusion: str) -> None:
     if not conclusion:
         return
-    _section_heading(pdf, "6", "Conclusion")
+    _section_heading(pdf, "5", "Conclusion")
     w = pdf.w - 40
 
-    top = pdf.get_y()
-    pdf.font("", 9.5)
+    pdf.font("", 9.8)
     pdf.set_text_color(*CHARCOAL)
-
-    # Render inside an executive highlighted frame
-    pdf.set_fill_color(*OFFWHITE)
-    pdf.set_draw_color(*AMBER)
-    pdf.set_line_width(0.6)
-
-    # Estimate height or wrap in multi_cell
-    pdf.multi_cell(w, 5.6, pdf.t(conclusion), align="L", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_line_width(0.2)
+    y0 = pdf.get_y()
+    pdf.set_x(25)
+    pdf.multi_cell(w - 5, 5.6, pdf.t(conclusion), align="L", new_x="LMARGIN", new_y="NEXT")
+    y1 = pdf.get_y()
+    if y1 > y0:  # accent bar beside the paragraph
+        pdf.set_fill_color(*EHA_YELLOW)
+        pdf.rect(20, y0, 1.6, y1 - y0, style="F")
     pdf.ln(6)
 
 
@@ -469,7 +446,7 @@ def build_pdf(analysis: dict, source_name: str, report_id: str, generated_at: da
     # Title block
     _title_block(pdf, company)
 
-    # Section 1: Company Information
+    # Company Information (introductory block, not numbered)
     details = [
         ("Company Name", company),
         ("Award Category", category),
@@ -481,23 +458,23 @@ def build_pdf(analysis: dict, source_name: str, report_id: str, generated_at: da
     ]
     _details_block(pdf, details)
 
-    # Section 2: Executive Overview
+    # 1. Executive Overview
     overview = analysis.get("executive_overview") or analysis.get("summary") or ""
     _render_executive_overview(pdf, overview)
 
-    # Section 3: Employee Initiatives & Practices (Pillars)
+    # 2. Employee Initiatives & Practices (Pillars)
     pillars = analysis.get("pillars_analysis") or []
     _render_pillars(pdf, pillars, category)
 
-    # Section 4: Key Findings & Impact
+    # 3. Key Findings & Impact
     impact = analysis.get("key_findings_and_impact") or {}
     _render_key_findings_and_impact(pdf, impact)
 
-    # Section 5: Feedback & Next Steps
+    # 4. Feedback & Next Steps
     feedback = analysis.get("feedback_and_next_steps") or {}
     _render_feedback_and_next_steps(pdf, feedback)
 
-    # Section 6: Conclusion
+    # 5. Conclusion
     conclusion = analysis.get("conclusion") or ""
     _render_conclusion(pdf, conclusion)
 
