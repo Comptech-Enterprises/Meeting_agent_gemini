@@ -333,7 +333,14 @@ _BUZZWORD_RE = re.compile(
     r"\b(?:delve|tapestry|fostering|beacon|pivotal|vital|crucial|showcase|underscore|"
     r"interplay|intricate|landscape|testament|enduring|unprecedented|exemplary|"
     r"industry-leading|transformative|holistic|robust|pioneering|sanctuary|"
-    r"architecture|ecosystem)\b",
+    r"architecture|ecosystem|enhance|enhanced|enhancements|furthermore|moreover|"
+    r"contextualise|contextualize|commencing)\b",
+    re.IGNORECASE,
+)
+_US_SPELLING_RE = re.compile(r"\b(?:centered|favorably|formalize)\b", re.IGNORECASE)
+_UPBEAT_CLOSER_RE = re.compile(
+    r"(?:sustained\s+performance\s+as|well[- ]positioned\s+for|continued\s+success|"
+    r"bright\s+future|journey\s+toward)",
     re.IGNORECASE,
 )
 _NEW_PROG_RE = re.compile(
@@ -383,6 +390,19 @@ def quality_check(analysis: dict) -> list[str]:
     buzz_hits = sorted({m.group(0).lower() for m in _BUZZWORD_RE.finditer(full_text)})
     if buzz_hits:
         warnings.append(f"AI buzzword(s) found in report text: {', '.join(buzz_hits)}")
+
+    structured_count = len(re.findall(r"\bstructured\b", full_text, re.IGNORECASE))
+    if structured_count > 4:
+        warnings.append(f"Word 'structured' repeated {structured_count} times (> 4).")
+
+    us_hits = sorted({m.group(0).lower() for m in _US_SPELLING_RE.finditer(full_text)})
+    if us_hits:
+        warnings.append(f"American spelling found (prefer British English): {', '.join(us_hits)}")
+
+    conclusion = str(analysis.get("conclusion") or "")
+    closer_hit = _UPBEAT_CLOSER_RE.search(conclusion)
+    if closer_hit:
+        warnings.append(f"Generic upbeat closer in conclusion: '{closer_hit.group(0)}'")
 
     transcript = str(analysis.get("transcript") or "")
     if (

@@ -188,38 +188,62 @@ def _title_block(pdf: ReportPDF, company: str, logo_path: Path | None = None) ->
 
 
 def _details_block(pdf: ReportPDF, details: list[tuple[str, str]]) -> None:
-    """Render the (unnumbered) Company Information block."""
+    """Render the (unnumbered) Company Information block with clean wrapping."""
     w = pdf.w - 40
     col_w = w / 2
     top = pdf.get_y()
-    row_h = 13.5
-    num_rows = (len(details) + 1) // 2
-    total_h = row_h * num_rows + 4
+    line_h = 4.6
 
+    # Group into 2-column rows; an odd trailing item (e.g. Presenter) spans full width.
+    rows: list[list[tuple[str, str, float, float]]] = []
+    for i in range(0, len(details), 2):
+        if i + 1 < len(details):
+            l_lbl, l_val = details[i]
+            r_lbl, r_val = details[i + 1]
+            rows.append([
+                (l_lbl, l_val, 24, col_w - 8),
+                (r_lbl, r_val, 24 + col_w, col_w - 8),
+            ])
+        else:
+            lbl, val = details[i]
+            rows.append([(lbl, val, 24, w - 8)])
+
+    # Pre-measure row heights so the card background wraps all text cleanly.
+    row_heights: list[float] = []
+    pdf.font("B", 9.5)
+    for row in rows:
+        max_lines = 1
+        for _, val, _, cell_w in row:
+            lines = pdf.multi_cell(cell_w, line_h, pdf.t(val), dry_run=True, output="LINES")
+            max_lines = max(max_lines, len(lines) or 1)
+        row_heights.append(max(13.5, 4.4 + max_lines * line_h + 3.4))
+
+    total_h = sum(row_heights) + 4
     pdf.set_fill_color(*OFFWHITE)
     pdf.set_draw_color(*LINE)
     pdf.rect(20, top, w, total_h, style="DF")
     pdf.set_fill_color(*EHA_YELLOW)
     pdf.rect(20, top, 1.4, total_h, style="F")
 
-    for i, (label, value) in enumerate(details):
-        x = 24 + (i % 2) * col_w
-        y = top + 3 + (i // 2) * row_h
-        pdf.set_xy(x, y)
-        pdf.font("", 7.5)
-        pdf.set_text_color(*MUTED)
-        pdf.cell(col_w - 8, 4, pdf.t(label.upper()))
+    y = top + 3
+    for row, rh in zip(rows, row_heights):
+        for label, value, x, cell_w in row:
+            pdf.set_xy(x, y)
+            pdf.font("", 7.5)
+            pdf.set_text_color(*MUTED)
+            pdf.cell(cell_w, 4, pdf.t(label.upper()))
 
-        pdf.set_xy(x, y + 4.2)
-        pdf.font("B", 9.5)
-        pdf.set_text_color(*CHARCOAL)
-        pdf.cell(col_w - 8, 5, pdf.t(value[:55]))
+            pdf.set_xy(x, y + 4.2)
+            pdf.font("B", 9.5)
+            pdf.set_text_color(*CHARCOAL)
+            pdf.multi_cell(cell_w, line_h, pdf.t(value), align="L")
+        y += rh
 
     pdf.set_y(top + total_h + 8)
 
 
-def _section_heading(pdf: ReportPDF, number: str, title: str) -> None:
-    if pdf.get_y() > pdf.h - 45:
+def _section_heading(pdf: ReportPDF, number: str, title: str, min_space: float = 55) -> None:
+    if pdf.get_y() > pdf.h - min_space:
         pdf.add_page()
     pdf.font("B", 12.5)
     pdf.set_text_color(*CHARCOAL)
@@ -267,7 +291,7 @@ def _bullet_list(pdf: ReportPDF, items: list[str], numbered: bool = False) -> No
 def _render_executive_overview(pdf: ReportPDF, overview: str) -> None:
     if not overview:
         return
-    _section_heading(pdf, "1", "Executive Overview")
+    _section_heading(pdf, "1", "Executive Overview", min_space=55)
     w = pdf.w - 40
     pdf.font("", 10)
     pdf.set_text_color(*CHARCOAL)
@@ -283,7 +307,7 @@ def _render_executive_overview(pdf: ReportPDF, overview: str) -> None:
 def _render_pillars(pdf: ReportPDF, pillars: list[dict], category: str | None = None) -> None:
     if not pillars:
         return
-    _section_heading(pdf, "2", "Employee Initiatives & Practices")
+    _section_heading(pdf, "2", "Employee Initiatives & Practices", min_space=65)
     w = pdf.w - 40
 
     pdf.font("", 9)
@@ -323,10 +347,9 @@ def _render_pillars(pdf: ReportPDF, pillars: list[dict], category: str | None = 
 def _render_key_findings_and_impact(pdf: ReportPDF, impact: dict) -> None:
     if not impact:
         return
-    _section_heading(pdf, "3", "Key Findings & Impact")
-    w = pdf.w - 40
-
     outcomes = impact.get("measurable_outcomes") or []
+    _section_heading(pdf, "3", "Key Findings & Impact", min_space=85 if outcomes else 55)
+    w = pdf.w - 40
     if outcomes:
         _subheading(pdf, "Reported Outcomes & Comparative Figures", min_space=50)
 
@@ -394,7 +417,7 @@ def _render_feedback_and_next_steps(pdf: ReportPDF, fb: dict) -> None:
     if not (observations or opportunities or next_steps):
         return
 
-    _section_heading(pdf, "4", "Feedback & Next Steps")
+    _section_heading(pdf, "4", "Feedback & Next Steps", min_space=65)
 
     if observations:
         _subheading(pdf, "Key Observations")
@@ -410,7 +433,7 @@ def _render_feedback_and_next_steps(pdf: ReportPDF, fb: dict) -> None:
 def _render_conclusion(pdf: ReportPDF, conclusion: str) -> None:
     if not conclusion:
         return
-    _section_heading(pdf, "5", "Conclusion")
+    _section_heading(pdf, "5", "Conclusion", min_space=55)
     w = pdf.w - 40
 
     pdf.font("", 9.8)

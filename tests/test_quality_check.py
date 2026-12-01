@@ -59,3 +59,21 @@ def test_flags_jury_buzzwords_revenue_and_new_programme():
     assert "areas_of_opportunity" in joined
     assert "too many suggested_next_steps" in joined
     assert "academy" in joined
+
+
+def test_flags_livrichy_ai_tells_repetition_us_spelling_and_upbeat_closer():
+    bad = _clean_analysis()
+    bad["executive_overview"] = (
+        "Furthermore, this centered around structured onboarding and structured reviews. "
+        "It used enhanced tools to contextualise structured training and structured feedback "
+        "alongside structured coaching."
+    )
+    bad["conclusion"] = "These steps will support sustained performance as the firm expands further."
+    warnings = quality_check(bad)
+    joined = "\n".join(warnings).lower()
+    assert "enhanced" in joined
+    assert "furthermore" in joined
+    assert "contextualise" in joined
+    assert "'structured' repeated" in joined
+    assert "centered" in joined
+    assert "generic upbeat closer" in joined

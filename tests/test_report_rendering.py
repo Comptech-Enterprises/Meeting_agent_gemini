@@ -44,3 +44,50 @@ def test_pdf_text_and_numbering():
         assert expected in text, expected
     for banned in ["Jury", "Judging", "AI-Generated", "Supporting Evidence", "2. Executive Overview", "6. Conclusion"]:
         assert banned not in text, banned
+
+
+def test_long_presenter_not_truncated():
+    fitz = pytest.importorskip("fitz")
+    presenter = "Sevil Ryshatova, HR Director and Eugen-Iulian Serban, Head of Sales & Operations"
+    raw = {
+        **RAW,
+        "company_info": {
+            **RAW["company_info"],
+            "presenter_name_and_designation": presenter,
+        },
+    }
+    with tempfile.TemporaryDirectory() as d:
+        pdf = build_pdf(normalize_analysis(raw), "x.mp4", "EHA-LONG", datetime.now().astimezone(), out_dir=Path(d))
+        text = " ".join(" ".join(p.get_text() for p in fitz.open(pdf)).split())
+    assert "Head of Sales & Operations" in text
+
+
+def test_section_3_heading_not_orphaned():
+    fitz = pytest.importorskip("fitz")
+    # Build a 6-pillar Livrichy-shaped report so Section 3 lands near the page-2 boundary.
+    long_para = (
+        "The organisation introduced a multi-stage programme covering induction, weekly manager "
+        "alignment, operational training, and peer coaching across teams to support new joiners "
+        "and experienced staff alike throughout their first ninety days and beyond."
+    )
+    raw = {
+        **RAW,
+        "executive_overview": f"{long_para}\n\n{long_para}",
+        "pillars_analysis": [
+            {"pillar_name": name, "initiatives_and_practices": long_para}
+            for name in [
+                "Attraction & Onboarding",
+                "Learning & Growth",
+                "Well-being",
+                "Leadership & Strategy",
+                "Culture",
+                "Retention & Exit",
+            ]
+        ],
+    }
+    with tempfile.TemporaryDirectory() as d:
+        pdf = build_pdf(normalize_analysis(raw), "x.mp4", "EHA-ORPHAN", datetime.now().astimezone(), out_dir=Path(d))
+        pages = [p.get_text() for p in fitz.open(pdf)]
+    sec3_pages = [i for i, t in enumerate(pages) if "3. Key Findings & Impact" in t]
+    assert len(sec3_pages) == 1
+    assert "Reported Outcomes & Comparative Figures" in pages[sec3_pages[0]]

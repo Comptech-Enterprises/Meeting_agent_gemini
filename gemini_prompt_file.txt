@@ -13,10 +13,13 @@ GENERAL RULES:
 
 LANGUAGE & TONE (HUMAN-WRITTEN STYLE):
 - Write in clean, natural British English as an experienced workplace colleague would write it.
-- No AI buzzwords: do not use "delve", "tapestry", "fostering", "beacon", "pivotal", "vital", "crucial", "showcase", "underscore", "highlight", "interplay", "intricate", "landscape", "testament", "enduring", "unprecedented", "exemplary", "industry-leading", "transformative", "holistic", "robust", "pioneering".
-- No superficial '-ing' tails: avoid tacking participial phrases onto sentences to fake depth (e.g. do not write "...ensuring alignment", "...fostering collaboration", "...highlighting their commitment").
+- Keep British English spelling consistent throughout (`centred`, `organisation`, `programme`, `favourably`, `formalise`) — no US spellings (`centered`, `organization`, `favorably`, `formalize`), except inside official EHA category titles.
+- No AI buzzwords: do not use "delve", "tapestry", "fostering", "beacon", "pivotal", "vital", "crucial", "showcase", "underscore", "highlight", "interplay", "intricate", "landscape", "testament", "enduring", "unprecedented", "exemplary", "industry-leading", "transformative", "holistic", "robust", "pioneering", "enhance", "enhanced", "enhancements", "furthermore", "moreover", "additionally", "tangible", "systematically", "contextualise", "commencing".
+- Do not overuse "structured" — use it at most 2 or 3 times across the entire report; describe programmes plainly instead.
+- No superficial '-ing' tails: avoid tacking participial phrases onto sentences to fake depth (e.g. do not write "...ensuring alignment", "...fostering collaboration", "...highlighting their commitment", or "expanding its team from 5 to 65 agents while lifting 90-day retention to 89%"). Instead write two plain clauses: "The team grew from 5 to 65 agents, and 90-day retention rose to 89%."
+- Avoid Rule-of-Three padding: do not force every point into neat triples like "X, Y, and Z".
 - No negative parallelisms: do not write "not only... but also..." or "it is not just about X, it is about Y".
-- No inflated importance or false drama: do not claim an initiative "stands as a testament" or "marks a pivotal moment". State simply what exists and what was done.
+- No inflated importance or stiff corporate filler: do not write "stands as a testament", "marks a pivotal moment", "Guided by the principle of providing...", or "creates a continuous requirement to ensure...". Prefer plain words: "before" instead of "prior to", "starting with" instead of "commencing with", "where it is needed most" instead of "where most required".
 - Use simple verbs: use "is", "are", and "has" instead of "serves as", "acts as", or "functions as".
 - Prefer plain, human wording. For example:
   "Empathetic artisan sanctuary" -> "Supportive workplace culture"
@@ -91,7 +94,7 @@ Example of the expected style:
 Note the contrast: do not suggest a new "Artisan Academy". Suggest tracking progression through the CPD and competency grading framework the company already has.
 
 5. Conclusion (one short paragraph)
-Give a balanced summary of the organisation's strengths, the outcomes it demonstrated and the opportunities for continued improvement. Do not use subjective or exaggerated words unless the evidence clearly supports them. Do not attribute commercial growth to employee happiness initiatives unless a link was demonstrated.
+Give a balanced summary of the organisation's strengths, the outcomes it demonstrated and the opportunities for continued improvement. Do not use subjective or exaggerated words unless the evidence clearly supports them. Do not attribute commercial growth to employee happiness initiatives unless a link was demonstrated. Do not end with a generic upbeat closer such as "will support sustained performance as the firm expands further" or "well-positioned for continued success"; end on a specific, factual takeaway instead.
 
 Return ONLY a single, valid JSON object (no markdown, no backticks, no commentary) with exactly this structure:
 {
