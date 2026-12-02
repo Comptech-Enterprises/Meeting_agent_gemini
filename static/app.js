@@ -1008,7 +1008,6 @@
     segListEl.innerHTML = pendingSegments.map((s, idx) => {
       const confPct = Math.round((Number(s.confidence ?? 0.9) || 0.9) * 100);
       const isLow = confPct < 80 || !s.end_time;
-      const confLabel = isLow ? `${confPct}% · Verify bounds` : `${confPct}% match`;
       return `
         <div class="seg-card ${s.include === false ? "excluded" : ""}" data-seg-idx="${idx}">
           <div class="seg-card-top">
@@ -1017,7 +1016,7 @@
               <span>Presentation ${idx + 1}</span>
             </label>
             <div class="seg-badges">
-              <span class="seg-pill ${isLow ? "low" : "high"}">${esc(confLabel)}</span>
+              ${isLow ? `<span class="seg-pill low">Verify bounds</span>` : ""}
               ${s.includes_qa ? `<span class="seg-pill">Includes Q&amp;A</span>` : ""}
             </div>
           </div>
@@ -1027,14 +1026,10 @@
               <input type="text" data-field="company_name" value="${esc(s.company_name || "")}" placeholder="e.g. Adirondack Studios Middle East" />
             </div>
             <div class="seg-field">
-              <label>Award Category</label>
-              <input type="text" data-field="award_category" list="eha-category-list" value="${esc(isAvailableDetail(s.award_category) ? s.award_category : "")}" placeholder="Optional or select official category" />
-            </div>
-            <div class="seg-field">
               <label>Presenter &amp; Designation</label>
-              <input type="text" data-field="presenter_name_and_designation" value="${esc(isAvailableDetail(s.presenter_name_and_designation) ? s.presenter_name_and_designation : "")}" placeholder="e.g. Michaelirst, Regional Director" />
+              <input type="text" data-field="presenter_name_and_designation" value="${esc(isAvailableDetail(s.presenter_name_and_designation) ? s.presenter_name_and_designation : "")}" placeholder="e.g. Michael Hirst, Regional Director" />
             </div>
-            <div class="seg-time-row">
+            <div class="seg-time-row seg-field-wide">
               <div class="seg-field">
                 <label>Start (MM:SS)</label>
                 <input type="text" class="mono" data-field="start_time" value="${esc(s.start_time || "00:00")}" placeholder="00:00" />
