@@ -38,6 +38,7 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
 GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite").strip()
 FILE_PROCESSING_TIMEOUT_S = 300   # max wait for uploaded video to become ACTIVE
 POLL_INTERVAL_S = 3
+ENABLE_PROSE_POLISH = os.getenv("ENABLE_PROSE_POLISH", "true").strip().lower() in ("1", "true", "yes")
 
 # --- Email -------------------------------------------------------------------
 EMAIL_PROVIDER = os.getenv("EMAIL_PROVIDER", "brevo").strip().lower()   # brevo | gmail

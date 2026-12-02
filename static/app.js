@@ -217,6 +217,18 @@
     $("r-sub").textContent = awardCategory;
     $("r-id").textContent = r.report_id || "";
 
+    const multiNoticeEl = $("r-multi-notice");
+    const multiDetected = (r.multiple_presentations_detected || a.multiple_presentations_detected || "").trim();
+    if (multiNoticeEl) {
+      if (multiDetected) {
+        multiNoticeEl.hidden = false;
+        multiNoticeEl.innerHTML = `<strong>Multiple presentations detected:</strong> ${esc(multiDetected)} (Report covers only <strong>${esc(companyName)}</strong> — not shown in the downloaded PDF.)`;
+      } else {
+        multiNoticeEl.hidden = true;
+        multiNoticeEl.textContent = "";
+      }
+    }
+
     const createdStr = fmtDateTime(r.generated_at || new Date().toISOString());
     const createdEl = $("r-created");
     if (createdEl) {
@@ -586,7 +598,7 @@
     });
   }
 
-  async function uploadToS3AndAnalyze(file, signal) {
+  async function uploadToS3AndAnalyze(file, signal, focusHint = "") {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
 
     // 1. Initiate upload
@@ -676,7 +688,7 @@
       const analyzeRes = await fetch("/analyze-s3-video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key, original_filename: file.name }),
+        body: JSON.stringify({ key, original_filename: file.name, focus_hint: focusHint || "" }),
         signal,
       });
       clearInterval(timer);
@@ -702,10 +714,11 @@
     }
   }
 
-  function uploadFallbackLocal(file, signal) {
+  function uploadFallbackLocal(file, signal, focusHint = "") {
     if (signal?.aborted) return Promise.reject(new DOMException("Upload aborted.", "AbortError"));
     const data = new FormData();
     data.append("file", file);
+    if (focusHint) data.append("focus_hint", focusHint);
 
     const xhr = new XMLHttpRequest();
     activeXhr = xhr;
@@ -931,12 +944,15 @@
 
       if (signal.aborted) throw new DOMException("Aborted", "AbortError");
 
+      const focusInput = $("focus-input");
+      const focusHint = focusInput ? focusInput.value.trim() : "";
+
       const cfg = await checkAppConfig();
       let body;
       if (cfg && cfg.s3_enabled) {
-        body = await uploadToS3AndAnalyze(fileToUpload, signal);
+        body = await uploadToS3AndAnalyze(fileToUpload, signal, focusHint);
       } else {
-        body = await uploadFallbackLocal(fileToUpload, signal);
+        body = await uploadFallbackLocal(fileToUpload, signal, focusHint);
       }
       renderReport(body);
       saveHistory(body);

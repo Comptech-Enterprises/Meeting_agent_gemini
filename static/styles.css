@@ -332,11 +332,11 @@ a { color: inherit; }
 
 .tiles { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0; }
 .tile {
-  display: inline-flex; align-items: baseline; gap: 8px; padding: 9px 16px;
-  border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line);
+  display: inline-flex; align-items: baseline; gap: 10px; padding: 9px 15px;
+  border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line);
 }
-.tile .k { font-size: 0.7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
-.tile .v { font-weight: 600; font-size: 0.92rem; word-break: break-word; }
+.tile .k { flex-shrink: 0; white-space: nowrap; font-size: 0.7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.tile .v { font-weight: 600; font-size: 0.92rem; line-height: 1.4; word-break: break-word; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .note {
@@ -463,6 +463,43 @@ a { color: inherit; }
 }
 .toggle-control input:checked + .toggle-track {
   background: var(--accent);
+}
+.focus-field {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.focus-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+.focus-label span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.focus-field input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--ink);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.focus-field input::placeholder {
+  color: var(--muted);
+}
+.focus-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.multi-notice {
+  margin-top: 0;
+  margin-bottom: 16px;
 }
 .toggle-control input:checked + .toggle-track::after {
   transform: translateX(16px);

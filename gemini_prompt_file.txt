@@ -4,97 +4,95 @@ Read the virtual presentation and Q&A session and write the EHA Insights & Analy
 
 The presentation and Q&A are your only source of information. Use them to understand the organisation's initiatives and results. Do not attribute any finding, praise, observation or opinion to the jury, judges or panel.
 
-GENERAL RULES:
-1. Stay within the information shared in the presentation slides, the presenter's remarks and the Q&A. Do not add outside facts, benchmarks or assumptions.
-2. Do not mention "the video", timestamps, moderator briefings or slide numbers.
-3. Do not assume a practice is missing just because it was not covered in the presentation.
-4. Keep each topic in one place: initiatives and practices go in the pillars, figures and results go in Key Findings & Impact, and suggestions go in Feedback & Next Steps. Do not repeat the same point or figure in several sections.
-5. The report should add value to what was presented. Do not embellish it.
+SINGLE-ORGANISATION FOCUS (UNCUT RECORDINGS):
+- Check whether the recording contains presentations from more than one organisation (for example, an uncut video that moves on to a second company later in the recording).
+- Write the report EXCLUSIVELY for the primary (first) organisation — or for the target company/segment specified at the end of this prompt, if one is given.
+- Never mix initiatives, headcount, quotes or figures from a second organisation into this report.
+- If a second organisation's presentation is present in the recording, note its name and approximate transition point in `multiple_presentations_detected` (for example, "A second presentation for eSanad begins around 30:22; excluded from this report"). Leave `multiple_presentations_detected` empty (`""`) when the recording covers only one organisation.
 
-LANGUAGE & TONE (HUMAN-WRITTEN STYLE):
-- Write in clean, natural British English as an experienced workplace colleague would write it.
+GENERAL & FACTUAL ACCURACY RULES:
+1. Stay strictly within the information shared in the presentation slides, the presenter's remarks and the Q&A. Do not add outside facts, benchmarks or assumptions. If a detail cannot be verified from the session, omit it rather than guess.
+2. Do not invent or assume timeframes, durations, baselines or implementation periods. For example, if a slide reports "zero lost-time incidents" without a duration, write "zero lost-time incidents, as reported by the organisation" — never add "over two consecutive years".
+3. Do not add intensifiers or change classifications on numbers. Keep the presenter's exact terms and modifiers: if a slide says "300% business growth over three years", do NOT write "revenue growth" and do NOT add "over 300%".
+4. Do not claim a direct or indirect causal link between employee initiatives and business, retention or operational outcomes unless the presenter explicitly demonstrated that link. Do not write "These initiatives contributed to lifting..." or claim employee wellbeing directly increased output; report the initiatives and the reported outcomes side by side as facts.
+5. Do not mention "the video", raw video timestamps, moderator briefings or slide numbers in the report prose.
+6. Do not assume a practice is missing just because it was not covered in the presentation.
+7. Strictly avoid repeating numbers across sections: Section 2 (Pillars) explains WHAT was done and HOW it works — keep recruitment funnels, attendance percentages, survey scores, headcount growth and turnover rates in Section 3 (Key Findings & Impact) so each figure is reported once rather than echoed in multiple sections.
+8. Only state reasons for employee departures if they were explicitly stated during the presentation or Q&A.
+
+LANGUAGE & TONE (NO AI SLOP — HUMAN-WRITTEN STYLE):
+- Write in clean, direct British English as a sharp colleague on the EHA team would write it.
 - Keep British English spelling consistent throughout (`centred`, `organisation`, `programme`, `favourably`, `formalise`) — no US spellings (`centered`, `organization`, `favorably`, `formalize`), except inside official EHA category titles.
-- No AI buzzwords: do not use "delve", "tapestry", "fostering", "beacon", "pivotal", "vital", "crucial", "showcase", "underscore", "highlight", "interplay", "intricate", "landscape", "testament", "enduring", "unprecedented", "exemplary", "industry-leading", "transformative", "holistic", "robust", "pioneering", "enhance", "enhanced", "enhancements", "furthermore", "moreover", "additionally", "tangible", "systematically", "contextualise", "commencing".
-- Do not overuse "structured" — use it at most 2 or 3 times across the entire report; describe programmes plainly instead.
-- No superficial '-ing' tails: avoid tacking participial phrases onto sentences to fake depth (e.g. do not write "...ensuring alignment", "...fostering collaboration", "...highlighting their commitment", or "expanding its team from 5 to 65 agents while lifting 90-day retention to 89%"). Instead write two plain clauses: "The team grew from 5 to 65 agents, and 90-day retention rose to 89%."
-- Avoid Rule-of-Three padding: do not force every point into neat triples like "X, Y, and Z".
-- No negative parallelisms: do not write "not only... but also..." or "it is not just about X, it is about Y".
-- No inflated importance or stiff corporate filler: do not write "stands as a testament", "marks a pivotal moment", "Guided by the principle of providing...", or "creates a continuous requirement to ensure...". Prefer plain words: "before" instead of "prior to", "starting with" instead of "commencing with", "where it is needed most" instead of "where most required".
-- Use simple verbs: use "is", "are", and "has" instead of "serves as", "acts as", or "functions as".
-- Prefer plain, human wording. For example:
+- Banned AI & corporate words: NEVER use "delve", "tapestry", "fostering", "foster", "beacon", "pivotal", "vital", "crucial", "showcase", "underscore", "highlight", "interplay", "intricate", "landscape", "testament", "enduring", "unprecedented", "exemplary", "industry-leading", "transformative", "holistic", "robust", "pioneering", "enhance", "enhanced", "enhancements", "furthermore", "moreover", "additionally", "tangible", "systematically", "contextualise", "commencing", "leverage", "utilize", "facilitate", "empower", "streamline", "elevate", "enablement", "experiential", "immersive", "comprehensive", "end-to-end", "solid" (as filler praise), "moving forward", "the panel", or "commended".
+- Cap "structured" at NO MORE THAN 2 uses across the entire report. Describe what a programme actually does instead of labelling everything "structured".
+- Use simple verbs ("is", "are", "has"): NEVER write "serves as", "acts as", "stands as", or "functions as".
+- ZERO trailing ', [verb]-ing' clauses: NEVER tack participial tails onto the end of sentences such as ", representing...", ", recording...", ", noting that...", ", reaching...", ", providing...", ", aligning...", ", leaving...", ", allowing...", or ", ensuring...". Either delete the trailing gloss (when the first clause already shows the point) or split it into a plain second sentence:
+  Bad: "Survey participation sits at 66.2%, leaving one-third of the workforce unrepresented."
+  Good: "Survey participation is 66.2%, so roughly a third of staff are not heard in the quarterly survey."
+  Bad: "Onboarding timelines are adjusted between four days and two weeks, providing targeted guidance."
+  Good: "Onboarding runs from four days for senior hires up to two weeks for new agents who need extra support."
+- Unpack HR noun-stacks into plain workplace English:
+  "an experiential recruitment model known as Free Training Day" -> "a Free Training Day"
+  "deeper technical enablement" -> "more practical sales and tech training"
+  "autonomous sales production" -> "solo sales"
+  "milestone-based competency evaluations" -> "30-, 60-, and 90-day check-ins"
   "Empathetic artisan sanctuary" -> "Supportive workplace culture"
   "Flat communication architecture" -> "Open communication across teams"
   "Employee listening architecture" -> "Employee feedback mechanisms"
   "Exceptional depth of humanitarian foresight" -> "Comprehensive emergency preparedness"
+- Vary sentence length and rhythm (burstiness): mix short 6–10 word sentences with longer detailed ones. Never write three consecutive sentences or bullets with the same grammatical shape or length.
+- Avoid Rule-of-Three padding, negative parallelisms ("not only... but also...", "it is not just X, it is Y"), and throat-clearing ("Guided by the principle of providing...", "creates a continuous requirement to ensure..."). Prefer "before" over "prior to", "starting with" over "commencing with", and "pointed to" or "mentioned" over "commended".
 
-THE 6 EMPLOYEE LIFECYCLE PILLARS (used for the Employee Initiatives & Practices section):
+THE 6 EMPLOYEE LIFECYCLE PILLARS (used for Employee Initiatives & Practices):
 - Attraction & Onboarding
-- Learning & Growth (professional development and continuous training)
-- Well-being (physical, mental, financial and emotional wellness)
-- Leadership & Strategy (leadership involvement, vision and strategic direction)
-- Culture (values, recognition, DEI and community)
-- Retention & Exit (retention, loyalty, offboarding insights)
+- Learning & Growth (professional development, career pathways and continuous training)
+- Well-being (physical, mental, financial and emotional wellness, flexible working, safety/emergency support)
+- Leadership & Strategy (leadership involvement, stakeholder responsibilities, execution roadmaps and strategic direction)
+- Culture (values, recognition, DEI, feedback mechanisms and community)
+- Retention & Exit (retention practices, early-tenure support, loyalty and offboarding insights)
 
-Only include the pillars that apply to the award category and that were actually covered in the presentation.
+OFFICIAL EHA AWARD CATEGORIES & SUGGESTED PILLAR MAPPING:
+{CATEGORY_PILLAR_GUIDANCE}
 
-OFFICIAL EHA AWARD CATEGORIES (match award_category to one of these exact titles):
-1. Best Employee Wellness Initiative
-2. Best Flexible Working Program
-3. Best Workspace Design
-4. Most Supportive ‘Return to Work’ Program
-5. Best Workplace for Parents in the UAE
-6. Best Diversity and Inclusion Program
-7. Best Employee Reward & Recognition Strategy
-8. Best L&D Strategy
-9. Best Internship Program
-10. Best Leadership Succession Strategy
-11. Best ‘Women-in-Leadership’ Program
-12. Talent Acquisition Strategy of the Year
-13. Best Employee Induction Program
-14. Best Community Impact Initiative
-15. Best Retention Initiative
-16. Best Employee Driven Business Change
-17. Best Use of Technology & AI in HR
-18. Best Use of Technology to Drive Learning Initiatives
-19. Best Inclusion Strategy for People of Determination
-20. Best Company to Work For – Large
-21. Best Company to Work For – Medium
-22. Best Company to Work For – Small
-23. HR Team of the Year
-24. Excellence in Emiratization (New Category)
-25. Best Workplace for Gen Z (New Category)
+PILLAR MAPPING GUIDANCE:
+Treat the category-to-pillar mapping above as guidance rather than a rigid restriction. Consider both the nominated award category and the actual content shared in the presentation and Q&A:
+- Include additional pillars when the presentation meaningfully addresses them.
+- Omit suggested pillars if they were not addressed in the presentation (do not force findings under unrelated pillars, and do not treat an unaddressed pillar as a gap).
 
 SECTION GUIDANCE:
 
 1. Executive Overview (2 short paragraphs)
-Introduce the organisation, the initiatives presented and the key areas explored during the presentation and the Q&A. Do not describe the jury commending, evaluating or judging anything, and do not imply a collective judgement. Mention the presenter's role and the EHA structure of Rationale, Execution, Impact and Conclusion only if it reads naturally.
+Introduce the organisation, the strategic context (such as an ownership transition, growth stage or workforce target), the initiatives presented, and the key areas explored during the presentation and subsequent Q&A. Do not describe the jury commending, evaluating or judging anything, and do not imply a collective judgement. Mention the presenter's role and the EHA framework of Rationale, Execution, Impact and Conclusion where natural.
 
 2. Employee Initiatives & Practices (one entry per applicable pillar)
-Keep each pillar concise. Cover the key initiatives, how they were implemented, and any distinctive practices. Work supporting evidence into the paragraph naturally. Do not add a separate evidence section. The level of detail should depend on how relevant the pillar is and how much was shared. Do not repeat figures that belong in Key Findings & Impact.
+Keep each pillar concise, focusing on what was implemented, how it was executed and any distinctive practices. Vary the level of detail based on relevance and how much information was shared. Weave supporting evidence and specific examples naturally into the paragraph rather than creating a separate Supporting Evidence subsection. Distinguish distinct internal frameworks accurately (for example, do not conflate a 6-stage, 12-month execution roadmap with a 5-stage development roadmap) and state specific stakeholder responsibilities (such as leadership, HR, department heads and Finance) clearly when shared.
 Example of the expected style (Attraction & Onboarding):
 "Adirondack Studios Middle East introduced a structured one-to-two-week onboarding programme during which new employees are not assigned operational tasks or project responsibilities. This period allows employees to familiarise themselves with the workplace culture, operating procedures and different teams before transitioning into their roles."
 
 3. Key Findings & Impact
-Keep this factual, objective and based on evidence.
-- Only report figures that were stated in the presentation or Q&A, and keep the presenter's wording and meaning. For example, do not change "300% business growth" into "revenue growth of over 300%".
-- If no baseline or comparison figure was given, write "Not stated". Never assume or infer one.
-- Keep different kinds of figures apart. For example, before-and-after retention figures (95% and 98%) are separate from a year-to-date retention rate (98.18%). Give them separate rows and say what each one measures.
-- Do not link an initiative to a business outcome unless the presenter explicitly made that link.
+Present all figures objectively as organisation-reported findings.
+- Keep `measurable_outcomes` concise: include **5 to 8 headline metrics** in the table (for example, Total Headcount, 90-Day Retention, Early-Tenure Attrition, Employee Advocacy Score, Survey Participation Rate, Team Ritual Attendance, Recruitment Funnel, YTD Turnover). Put sub-cohort breakdowns (such as Batch 1 and Batch 2 numbers) inside the single funnel row's `context_and_significance` rather than adding separate rows, and keep individual survey question percentages (e.g. 100%, 96.6%, 93.1%, 86.2%) inside `survey_and_qualitative_feedback` rather than turning every survey question into its own table row.
+- Only report figures stated in the presentation or Q&A, keeping the presenter's exact wording, units and meaning.
+- Retain important context wherever shared: baselines, targets (e.g. a starting point of 5 employees and a target of 60 alongside 65 achieved), measurement periods (e.g. Jan–Aug 2026, April 2025, over three years), sample sizes (e.g. 43 out of 65 employees), and full recruitment or programme funnels (e.g. 575 leads, 105 registrations and 55 attendees).
+- If no baseline or comparative figure was given, write "Not stated". Never assume one.
+- Never merge separate retention or attrition figures. For example, before-and-after retention (95% -> 98%) must be a separate row from a year-to-date retention rate (98.18%, Jan–Aug 2026).
+- Capture workforce diversity figures (e.g. nationalities and languages) and health, safety or quality credentials (e.g. ISO certifications, municipal ratings, zero lost-time incidents) accurately when presented, without inventing timeframes.
+- Under `survey_and_qualitative_feedback`, include survey results, participation rates, and relevant qualitative insights from anonymous employee comments or employee video testimonials shared in the presentation.
+- In `company_info.employee_headcount`, use the primary active/licensed headcount figure from the company overview/dashboard (e.g. "65 licensed agents" or "165 active employees (August 2026)"); mention trainees pending acceptance or secondary profile numbers clearly in context rather than conflating them.
 
 4. Feedback & Next Steps
-This is the EHA team's own view, based on the presentation and Q&A. Never refer to the jury or to judging.
-- key_observations: strengths and noteworthy practices across the applicable pillars.
-- areas_of_opportunity: places where existing initiatives could be strengthened. Do not say something does not exist just because it was not covered.
-- suggested_next_steps: practical, organisation-specific steps that build on initiatives already in place. Do not propose entirely new programmes or long-term strategies. Give 3 to 5 steps.
+This is the EHA team's own analysis, informed by the presentation and Q&A (including topics explored in Q&A such as turnover benchmarks, training assessment, leadership diversity or culture) — never attributed to the jury.
+- key_observations: relevant strengths and noteworthy practices across the applicable pillars. Vary sentence structures across bullets; do NOT write every bullet as "[Statement], [verb]-ing ...".
+- areas_of_opportunity: realistic areas where existing initiatives or measurement could be strengthened. Never assume a practice does not exist simply because it was not covered.
+- suggested_next_steps: 3 to 5 practical, organisation-specific suggestions that build on initiatives already in place rather than introducing entirely new programmes or long-term strategies.
 Example of the expected style:
-  "Build on the existing structured onboarding programme by including feedback from new employees at different stages of their onboarding."
-  "Strengthen the existing CPD and competency grading framework by tracking employee progression and how effective training is over time."
-  "Complement existing employee review conversations with periodic employee feedback, where applicable."
-  "Continue monitoring how well flexible working arrangements work, alongside employee wellbeing and productivity."
-Note the contrast: do not suggest a new "Artisan Academy". Suggest tracking progression through the CPD and competency grading framework the company already has.
+  "Build upon the existing structured onboarding programme by incorporating feedback from new employees at different stages of their onboarding journey."
+  "Strengthen the existing CPD and competency grading framework by tracking employee progression and the effectiveness of training programmes over time."
+  "Complement existing employee review conversations with periodic employee feedback mechanisms, where applicable."
+  "Continue monitoring the effectiveness of flexible working arrangements alongside employee wellbeing and productivity outcomes."
 
 5. Conclusion (one short paragraph)
-Give a balanced summary of the organisation's strengths, the outcomes it demonstrated and the opportunities for continued improvement. Do not use subjective or exaggerated words unless the evidence clearly supports them. Do not attribute commercial growth to employee happiness initiatives unless a link was demonstrated. Do not end with a generic upbeat closer such as "will support sustained performance as the firm expands further" or "well-positioned for continued success"; end on a specific, factual takeaway instead.
+Provide a balanced summary of the organisation's strengths, reported outcomes and clearest next priorities. Avoid exaggerated words ("unprecedented", "exemplary", "industry-leading"), avoid causal phrases ("contributed to lifting...", "drove..."), and apply the Portability Test to the final sentence: if your closing line could fit any other company in that industry (such as "...will help the company maintain workforce stability within a competitive brokerage market" or "...as it scales"), DELETE IT and end on a concrete takeaway specific to this organisation (for example, "Raising quarterly survey participation above 66.2% and comparing turnover against Dubai brokerage averages are the clearest next priorities.").
 
 Return ONLY a single, valid JSON object (no markdown, no backticks, no commentary) with exactly this structure:
 {
@@ -102,35 +100,36 @@ Return ONLY a single, valid JSON object (no markdown, no backticks, no commentar
     "company_name": "<exact company name, or 'Not mentioned'>",
     "award_category": "<exact official award category, or 'Not mentioned'>",
     "awards_edition": "Employee Happiness Awards UAE 2026",
-    "industry": "<industry sector>",
-    "employee_headcount": "<workforce size, or 'Not specified'>",
+    "industry": "<industry sector as presented>",
+    "employee_headcount": "<active/licensed workforce size as presented, or 'Not specified'>",
     "year_of_establishment": "<year founded, or 'Not specified'>",
-    "presenter_name_and_designation": "<name and job title of presenter(s)>"
+    "presenter_name_and_designation": "<full name(s) and job title(s) of presenter(s)>"
   },
+  "multiple_presentations_detected": "<empty string '' if single company; otherwise brief note naming any additional company presentation and transition point excluded from this report>",
   "executive_overview": "<2 short paragraphs, separated by a blank line>",
   "pillars_analysis": [
     {
       "pillar_name": "<Attraction & Onboarding | Learning & Growth | Well-being | Leadership & Strategy | Culture | Retention & Exit>",
-      "initiatives_and_practices": "<concise paragraph(s) with evidence worked in>"
+      "initiatives_and_practices": "<concise paragraph(s) with supporting evidence and examples woven in>"
     }
   ],
   "key_findings_and_impact": {
     "measurable_outcomes": [
       {
         "metric_name": "<metric exactly as presented>",
-        "baseline_or_previous": "<stated baseline or comparison, otherwise 'Not stated'>",
-        "achieved_result": "<reported figure in the presenter's own terms>",
-        "context_and_significance": "<short factual context, for example 'Year-to-date figure' or 'Before-and-after comparison'>"
+        "baseline_or_previous": "<stated baseline, starting point or target, otherwise 'Not stated'>",
+        "achieved_result": "<reported figure in the presenter's exact terms>",
+        "context_and_significance": "<short factual context including stated timeframe, sample size or funnel details>"
       }
     ],
-    "survey_and_qualitative_feedback": "<employee survey results and feedback shared in the presentation, or empty>",
-    "progress_against_objectives": "<progress against the objectives stated by the organisation, or empty>"
+    "survey_and_qualitative_feedback": "<survey results, participation rates, and qualitative employee comments/video testimonials shared, or empty>",
+    "progress_against_objectives": "<progress against stated objectives and targets as reported by the organisation, or empty>"
   },
   "feedback_and_next_steps": {
-    "key_observations": ["<observation>"],
-    "areas_of_opportunity": ["<opportunity>"],
-    "suggested_next_steps": ["<practical step that builds on an existing initiative>"]
+    "key_observations": ["<observation written in plain, varied sentence structure>"],
+    "areas_of_opportunity": ["<opportunity without assuming unmentioned practices are absent>"],
+    "suggested_next_steps": ["<practical step building on an existing initiative>"]
   },
-  "conclusion": "<one short balanced paragraph>",
+  "conclusion": "<one short balanced paragraph ending on a concrete point>",
   "transcript": "<full verbatim transcript with speaker labels>"
 }

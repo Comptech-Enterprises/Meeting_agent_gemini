@@ -307,7 +307,7 @@ def _render_executive_overview(pdf: ReportPDF, overview: str) -> None:
 def _render_pillars(pdf: ReportPDF, pillars: list[dict], category: str | None = None) -> None:
     if not pillars:
         return
-    _section_heading(pdf, "2", "Employee Initiatives & Practices", min_space=65)
+    _section_heading(pdf, "2", "Employee Initiatives & Practices", min_space=105)
     w = pdf.w - 40
 
     pdf.font("", 9)
@@ -348,8 +348,18 @@ def _render_key_findings_and_impact(pdf: ReportPDF, impact: dict) -> None:
     if not impact:
         return
     outcomes = impact.get("measurable_outcomes") or []
-    _section_heading(pdf, "3", "Key Findings & Impact", min_space=85 if outcomes else 55)
+    _section_heading(pdf, "3", "Key Findings & Impact", min_space=90 if outcomes else 60)
     w = pdf.w - 40
+
+    pdf.font("", 8.8)
+    pdf.set_text_color(*MUTED)
+    pdf.multi_cell(
+        w, 4.6,
+        pdf.t("All figures and outcomes below are as reported by the organisation during the presentation and Q&A."),
+        align="L", new_x="LMARGIN", new_y="NEXT",
+    )
+    pdf.ln(3.5)
+
     if outcomes:
         _subheading(pdf, "Reported Outcomes & Comparative Figures", min_space=50)
 

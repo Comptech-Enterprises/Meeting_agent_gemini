@@ -36,7 +36,7 @@ def make_report_id(now: datetime) -> str:
     return f"EHA-{now:%Y%m%d}-{uuid.uuid4().hex[:4].upper()}"
 
 
-def run_pipeline(video_path: Path, source_name: str, keep_pdf: bool = False) -> dict:
+def run_pipeline(video_path: Path, source_name: str, keep_pdf: bool = False, focus_hint: str = "") -> dict:
     """Run analysis + PDF on a *temporary copy* of a video inside temp/.
 
     The temp video, the PDF (unless keep_pdf) and the Gemini remote file are
@@ -45,7 +45,7 @@ def run_pipeline(video_path: Path, source_name: str, keep_pdf: bool = False) -> 
     gemini_ref: dict = {"name": None}
     pdf_path: Path | None = None
     try:
-        analysis = analyze_video(Path(video_path), gemini_ref)
+        analysis = analyze_video(Path(video_path), gemini_ref, focus_hint=focus_hint)
         generated_at = datetime.now().astimezone()
         report_id = make_report_id(generated_at)
         pdf_path = build_pdf(analysis, source_name, report_id, generated_at)
@@ -69,7 +69,7 @@ def run_pipeline(video_path: Path, source_name: str, keep_pdf: bool = False) -> 
         delete_remote_file(gemini_ref["name"])
 
 
-def run_pipeline_s3(s3_key: str, original_name: str, keep_pdf: bool = False) -> dict:
+def run_pipeline_s3(s3_key: str, original_name: str, keep_pdf: bool = False, focus_hint: str = "") -> dict:
     """Download video from S3 to temp, execute pipeline, and ensure S3 cleanup."""
     from s3_client import download_s3_to_temp, delete_s3_object
 
@@ -77,7 +77,7 @@ def run_pipeline_s3(s3_key: str, original_name: str, keep_pdf: bool = False) -> 
     temp_path = config.TEMP_DIR / f"{uuid.uuid4().hex}{ext}"
     try:
         download_s3_to_temp(s3_key, temp_path)
-        return run_pipeline(temp_path, original_name, keep_pdf=keep_pdf)
+        return run_pipeline(temp_path, original_name, keep_pdf=keep_pdf, focus_hint=focus_hint)
     finally:
         delete_s3_object(s3_key)
 

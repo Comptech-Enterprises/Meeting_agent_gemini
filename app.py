@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import uvicorn
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -123,6 +123,7 @@ class S3AbortRequest(BaseModel):
 class S3AnalyzeRequest(BaseModel):
     key: str
     original_filename: str
+    focus_hint: str = ""
 
 
 @app.post("/s3/initiate-upload")
@@ -184,7 +185,8 @@ async def analyze_s3_video(req: S3AnalyzeRequest):
         return error(400, f"Unsupported file type '{ext}'. Allowed: {', '.join(sorted(config.VIDEO_EXTENSIONS))}")
 
     try:
-        result = await run_in_threadpool(run_pipeline_s3, req.key, original_name, False)
+        hint = (req.focus_hint or "").strip()[:200]
+        result = await run_in_threadpool(run_pipeline_s3, req.key, original_name, False, hint)
         analysis = result["analysis"]
         return {
             "status": "success",
@@ -194,6 +196,7 @@ async def analyze_s3_video(req: S3AnalyzeRequest):
             "category": result.get("category") or analysis.get("company_category", "Not mentioned"),
             "source_file": original_name,
             "company_info": analysis.get("company_info", {}),
+            "multiple_presentations_detected": analysis.get("multiple_presentations_detected", ""),
             "executive_overview": analysis.get("executive_overview") or analysis.get("summary", ""),
             "pillars_analysis": analysis.get("pillars_analysis", []),
             "key_findings_and_impact": analysis.get("key_findings_and_impact", {}),
@@ -224,7 +227,7 @@ async def analyze_s3_video(req: S3AnalyzeRequest):
 
 
 @app.post("/generate-report")
-async def generate_report(file: UploadFile = File(...)):
+async def generate_report(file: UploadFile = File(...), focus_hint: str = Form("")):
     original_name = Path(file.filename or "video.mp4").name
     ext = Path(original_name).suffix.lower()
     if ext not in config.VIDEO_EXTENSIONS:
@@ -246,7 +249,8 @@ async def generate_report(file: UploadFile = File(...)):
             raise ValueError("The uploaded file is empty.")
         log.info("Received %s (%.1f MB) -> %s", original_name, size / 1e6, temp_path.name)
 
-        result = await run_in_threadpool(run_pipeline, temp_path, original_name, False)
+        hint = (focus_hint or "").strip()[:200]
+        result = await run_in_threadpool(run_pipeline, temp_path, original_name, False, hint)
         analysis = result["analysis"]
         return {
             "status": "success",
@@ -256,6 +260,7 @@ async def generate_report(file: UploadFile = File(...)):
             "category": result.get("category") or analysis.get("company_category", "Not mentioned"),
             "source_file": original_name,
             "company_info": analysis.get("company_info", {}),
+            "multiple_presentations_detected": analysis.get("multiple_presentations_detected", ""),
             "executive_overview": analysis.get("executive_overview") or analysis.get("summary", ""),
             "pillars_analysis": analysis.get("pillars_analysis", []),
             "key_findings_and_impact": analysis.get("key_findings_and_impact", {}),

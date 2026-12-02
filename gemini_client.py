@@ -4,6 +4,7 @@ Uses the current `google-genai` SDK (NOT the deprecated `google-generativeai`).
 """
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import re
@@ -67,12 +68,23 @@ class FeedbackAndNextSteps(BaseModel):
 
 class EHAReportAnalysis(BaseModel):
     company_info: CompanyInfo = Field(default_factory=CompanyInfo)
+    multiple_presentations_detected: str = Field(default="", description="Empty if the recording covers a single company; otherwise brief note naming any additional company presentation and transition point excluded from this report")
     executive_overview: str = Field(description="Overview of the organisation, the initiatives presented and the key areas explored in the presentation and Q&A. No jury evaluation or commendation.")
     pillars_analysis: list[PillarAnalysisItem] = Field(default_factory=list, description="Pillar-by-pillar analysis of initiatives and practices")
     key_findings_and_impact: KeyFindingsAndImpact = Field(default_factory=KeyFindingsAndImpact)
     feedback_and_next_steps: FeedbackAndNextSteps = Field(default_factory=FeedbackAndNextSteps)
     conclusion: str = Field(description="Balanced summary of strengths, demonstrated outcomes and opportunities for continued improvement, in plain language")
     transcript: str = Field(default="", description="Full verbatim transcript with speaker labels")
+
+
+class PolishedEHAProse(BaseModel):
+    """Restricted Pass-2 schema: edits ONLY narrative prose; never touches company_info, table rows, or transcript."""
+    executive_overview: str
+    pillars_analysis: list[PillarAnalysisItem]
+    survey_and_qualitative_feedback: str = ""
+    progress_against_objectives: str = ""
+    feedback_and_next_steps: FeedbackAndNextSteps
+    conclusion: str
 
 
 # Legacy compatibility schema
@@ -103,11 +115,29 @@ class VideoAnalysis(BaseModel):
 PROMPT_FILE = config.BASE_DIR / "gemini_prompt_file.txt"
 
 
-def build_prompt() -> str:
-    """Load prompt template from file, or fall back to internal default."""
+def _format_category_pillar_guidance() -> str:
+    lines = []
+    for cat in config.EHA_CONFIRMED_CATEGORIES:
+        pillars_str = ", ".join(cat["pillars"])
+        lines.append(f"{cat['id']}. {cat['name']} -> Suggested Pillars: {pillars_str}")
+    return "\n".join(lines)
+
+
+def build_prompt(focus_hint: str = "") -> str:
+    """Load prompt template from file, inject category-to-pillar guidance and optional focus hint."""
     if PROMPT_FILE.exists():
-        return PROMPT_FILE.read_text(encoding="utf-8")
-    return "You are an expert evaluator for the Employee Happiness Awards. Analyze the presentation video and return EHAReportAnalysis JSON."
+        template = PROMPT_FILE.read_text(encoding="utf-8")
+    else:
+        template = "You are an analyst on the Employee Happiness Awards team. Analyze the presentation video and return EHAReportAnalysis JSON."
+    prompt = template.replace("{CATEGORY_PILLAR_GUIDANCE}", _format_category_pillar_guidance())
+    hint = (focus_hint or "").strip()
+    if hint:
+        prompt += (
+            "\n\nTARGET ORGANISATION / SEGMENT OVERRIDE:\n"
+            f"Focus this report EXCLUSIVELY on: {hint}. "
+            "Ignore any other organisation's presentation or Q&A outside this target, and note any excluded presentation in `multiple_presentations_detected`.\n"
+        )
+    return prompt
 
 
 # --- Client / file handling ----------------------------------------------------
@@ -306,8 +336,11 @@ def normalize_analysis(data: dict) -> dict:
             "timestamp": "",
         })
 
+    multiple_presentations_detected = _clean(data.get("multiple_presentations_detected"))
+
     return {
         "company_info": company_info,
+        "multiple_presentations_detected": multiple_presentations_detected,
         "executive_overview": executive_overview,
         "pillars_analysis": pillars_analysis,
         "key_findings_and_impact": key_findings_and_impact,
@@ -326,23 +359,44 @@ def normalize_analysis(data: dict) -> dict:
 
 
 _JURY_RE = re.compile(
-    r"\b(?:jury|judg(?:e|es|ing)|panel\s+(?:commended|praised|noted|observed|evaluated))\b",
+    r"\b(?:jury|judg(?:e|es|ing)|the\s+panel|panel\s+(?:explored|commended|praised|noted|observed|evaluated))\b",
     re.IGNORECASE,
 )
 _BUZZWORD_RE = re.compile(
-    r"\b(?:delve|tapestry|fostering|beacon|pivotal|vital|crucial|showcase|underscore|"
+    r"(?:\b(?:delve|tapestry|fostering|foster|beacon|pivotal|vital|crucial|showcase|underscore|"
     r"interplay|intricate|landscape|testament|enduring|unprecedented|exemplary|"
     r"industry-leading|transformative|holistic|robust|pioneering|sanctuary|"
     r"architecture|ecosystem|enhance|enhanced|enhancements|furthermore|moreover|"
-    r"contextualise|contextualize|commencing)\b",
+    r"contextualise|contextualize|commencing|leverage|utilize|facilitate|empower|"
+    r"streamline|elevate|enablement|experiential|immersive|comprehensive|commended)\b|"
+    r"\bend-to-end\b|\bmoving\s+forward\b)",
     re.IGNORECASE,
 )
 _US_SPELLING_RE = re.compile(r"\b(?:centered|favorably|formalize)\b", re.IGNORECASE)
-_UPBEAT_CLOSER_RE = re.compile(
-    r"(?:sustained\s+performance\s+as|well[- ]positioned\s+for|continued\s+success|"
-    r"bright\s+future|journey\s+toward)",
+_COPULA_AVOID_RE = re.compile(
+    r"(?:\b(?:serves|acts|stands|functions)\s+as\b|"
+    r"\b(?:workplace|office|company|programme)\s+features\b)",
     re.IGNORECASE,
 )
+_TRAILING_ING_RE = re.compile(
+    r",\s+(?:representing|recording|noting|reaching|providing|aligning|leaving|"
+    r"allowing|addressing|ensuring|highlighting|underscoring|reflecting|showcasing|"
+    r"fostering|generating|yielding|rebuilding)\b",
+    re.IGNORECASE,
+)
+_CAUSAL_LEAP_RE = re.compile(
+    r"(?:directly\s+(?:enhances|increases|boosts|drove|caused)\s+(?:output|productivity|revenue|growth)|"
+    r"well-?being\s+directly\s+(?:increases|boosts|drives|enhances)|"
+    r"\bcontributed\s+to\s+lifting\b)",
+    re.IGNORECASE,
+)
+_UPBEAT_CLOSER_RE = re.compile(
+    r"(?:sustained\s+performance\s+as|well[- ]positioned\s+for|continued\s+success|"
+    r"bright\s+future|journey\s+toward|\bas\s+it\s+scales\b|\bas\s+the\s+company\s+grows\b|"
+    r"within\s+a\s+competitive\s+[a-z\s]+market)",
+    re.IGNORECASE,
+)
+_OBS_PARTICIPLE_RE = re.compile(r",\s+[a-z]+ing\b")
 _NEW_PROG_RE = re.compile(
     r"\b(?:academy|launch\s+a\s+new|introduce\s+a\s+new|create\s+a\s+new|establish\s+a\s+new)\b",
     re.IGNORECASE,
@@ -392,12 +446,28 @@ def quality_check(analysis: dict) -> list[str]:
         warnings.append(f"AI buzzword(s) found in report text: {', '.join(buzz_hits)}")
 
     structured_count = len(re.findall(r"\bstructured\b", full_text, re.IGNORECASE))
-    if structured_count > 4:
-        warnings.append(f"Word 'structured' repeated {structured_count} times (> 4).")
+    if structured_count > 3:
+        warnings.append(f"Word 'structured' repeated {structured_count} times (> 3).")
+
+    ing_hits = [m.group(0).strip(", ") for m in _TRAILING_ING_RE.finditer(full_text)]
+    if len(ing_hits) >= 2:
+        warnings.append(f"Trailing ', [verb]-ing' AI-slop clauses found ({len(ing_hits)}x): {', '.join(sorted(set(h.lower() for h in ing_hits)))}")
 
     us_hits = sorted({m.group(0).lower() for m in _US_SPELLING_RE.finditer(full_text)})
     if us_hits:
         warnings.append(f"American spelling found (prefer British English): {', '.join(us_hits)}")
+
+    multi_note = str(analysis.get("multiple_presentations_detected") or "").strip()
+    if multi_note:
+        warnings.append(f"Multiple presentations detected in recording: {multi_note}")
+
+    copula_hits = sorted({m.group(0).lower() for m in _COPULA_AVOID_RE.finditer(full_text)})
+    if copula_hits:
+        warnings.append(f"Copula avoidance found (prefer 'is'/'are'): {', '.join(copula_hits)}")
+
+    causal_hit = _CAUSAL_LEAP_RE.search(full_text)
+    if causal_hit:
+        warnings.append(f"Possible unverified causal leap: '{causal_hit.group(0)}'")
 
     conclusion = str(analysis.get("conclusion") or "")
     closer_hit = _UPBEAT_CLOSER_RE.search(conclusion)
@@ -417,6 +487,10 @@ def quality_check(analysis: dict) -> list[str]:
         for k in ("key_observations", "areas_of_opportunity", "suggested_next_steps"):
             if not (fb.get(k) or []):
                 warnings.append(f"Feedback subsection '{k}' is empty.")
+        obs = fb.get("key_observations") or []
+        participle_obs = sum(1 for item in obs if _OBS_PARTICIPLE_RE.search(str(item)))
+        if len(obs) >= 3 and participle_obs >= 3:
+            warnings.append("Repetitive ', [verb]-ing' sentence structure across Key Observations.")
         steps = fb.get("suggested_next_steps") or []
         if len(steps) > 5:
             warnings.append(f"Too many suggested_next_steps ({len(steps)} > 5).")
@@ -428,11 +502,119 @@ def quality_check(analysis: dict) -> list[str]:
     return warnings
 
 
+_POLISH_SYSTEM_PROMPT = """You are a senior British human editor on the Employee Happiness Awards (EHA) team.
+Edit the JSON report prose below so it reads like crisp, natural, human-written British English with zero AI slop — while preserving EVERY fact, name, date, and number verbatim.
+
+STRICT FACT LOCK:
+- Keep the exact same pillars in `pillars_analysis` (same `pillar_name` order and count).
+- Never invent, change, round, or omit any person's name, job title, company name, date, figure, or percentage.
+- Never attribute anything to "the jury", "judges", or "the panel" (say "During the Q&A, discussion covered..." instead of "the panel explored...").
+- Never add causal claims ("contributed to lifting...", "directly increased...").
+
+HUMAN VOICE, READABILITY & ANTI-SLOP RULES:
+1. Lower reading level to Grade 11–12 (plain, direct words): replace multi-syllable corporate noun-stacks ("organisational rebuilding", "developmental priorities", "operational adjustments", "established a strategic mandate", "question-and-answer segment", "immersive recruitment model") with everyday workplace English ("rebuilding the team", "training plans", "day-to-day changes", "set a target", "Q&A", "full-day trial").
+2. High sentence burstiness (`std/mean >= 0.55` — CRITICAL): do NOT write strings of medium 12–18 word sentences (parataxis). Every paragraph must contrast very short 4–6 word sentences (e.g. "Nobody was laid off.", "The team beat that target.", "Onboarding scales by experience.") directly against 30–40 word multi-clause sentences joined by semicolons, "because", "while", or "although". Never put 3 sentences of similar word count in a row.
+3. Natural human punctuation: include 3 or 4 natural semicolons (`;`) to join related clauses into longer 30–40 word sentences, plus 2 or 3 brief parentheticals (`(...)`) across the full report; use zero em-dashes (`—`).
+4. Active voice & clean grammar: rewrite passive bloat into active human subjects (e.g. "Managers check in informally during onboarding rather than at set 30-, 60-, and 90-day points.").
+5. Banned words & phrases (0 occurrences allowed): delete or replace "Moving forward", "Looking ahead", "Going forward", "serves as", "acts as", "stands as", "functions as", "features" (use "has"/"is"), "immersive", "comprehensive", "end-to-end", "enablement", "experiential", "solid", "the panel", "commended", "delve", "foster", "fostering", "enhance", "enhanced", "enhancements", "furthermore", "moreover", "additionally", "systematically", "contextualise", "commencing", "robust", "holistic", "pivotal", "vital", "crucial", "showcase", "underscore", "highlight".
+6. Word repetition cap: use the word "structured" AT MOST ONCE in the entire prose (excluding quoted proper names like 'Structured Warmth'), and avoid repeating "across" or "framework" in every paragraph.
+7. Zero trailing ', [verb]-ing' glosses: never end a sentence with ", representing...", ", recording...", ", noting...", ", reaching...", ", providing...", ", aligning...", ", leaving...", ", allowing...", ", ensuring...", ", generating...", ", yielding...", or ", rebuilding...". Delete redundant tails or split into a short sentence.
+8. Advisory Conclusion (no recap callback, no "must"): in `conclusion`, do NOT echo the words from `executive_overview` and do NOT tell management what they "must" do. Combine one short 5-word sentence and one longer concrete sentence naming the practical next steps (for example, "Day-to-day execution is steady. Raising survey completion past 66.2% and logging 30/60/90-day check-ins are the practical next steps.").
+"""
+
+
+def polish_report_prose(
+    client: Any,
+    model: str,
+    analysis: dict,
+    warnings: list[str] | None = None,
+) -> dict:
+    """Run a fast, text-only human-editor pass on narrative fields; fail-safe fallback to `analysis`."""
+    impact = analysis.get("key_findings_and_impact") or {}
+    payload = {
+        "executive_overview": analysis.get("executive_overview") or "",
+        "pillars_analysis": analysis.get("pillars_analysis") or [],
+        "survey_and_qualitative_feedback": impact.get("survey_and_qualitative_feedback") or "",
+        "progress_against_objectives": impact.get("progress_against_objectives") or "",
+        "feedback_and_next_steps": analysis.get("feedback_and_next_steps") or {},
+        "conclusion": analysis.get("conclusion") or "",
+    }
+    warn_block = ""
+    if warnings:
+        warn_block = "\nSPECIFIC ISSUES DETECTED IN THIS DRAFT (FIX EVERY ONE):\n" + "\n".join(
+            f"- {w}" for w in warnings
+        ) + "\n"
+
+    user_msg = (
+        f"{warn_block}\nDRAFT PROSE JSON TO EDIT:\n"
+        f"{json.dumps(payload, ensure_ascii=False, indent=2)}"
+    )
+    try:
+        resp = client.models.generate_content(
+            model=model,
+            contents=[_POLISH_SYSTEM_PROMPT, user_msg],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=PolishedEHAProse,
+                temperature=0.2,
+            ),
+        )
+        parsed = getattr(resp, "parsed", None)
+        if isinstance(parsed, PolishedEHAProse):
+            edited = parsed.model_dump()
+        else:
+            edited = parse_model_json(resp.text or "")
+
+        out = copy.deepcopy(analysis)
+        if edited.get("executive_overview"):
+            out["executive_overview"] = str(edited["executive_overview"]).strip()
+            out["summary"] = out["executive_overview"]
+        if isinstance(edited.get("pillars_analysis"), list) and len(edited["pillars_analysis"]) == len(payload["pillars_analysis"]):
+            out["pillars_analysis"] = [
+                {
+                    "pillar_name": str(orig.get("pillar_name") or p.get("pillar_name") or "").strip(),
+                    "initiatives_and_practices": str(p.get("initiatives_and_practices") or orig.get("initiatives_and_practices") or "").strip(),
+                }
+                for orig, p in zip(payload["pillars_analysis"], edited["pillars_analysis"])
+            ]
+            out["qa"] = [
+                {
+                    "question": f"Pillar: {p['pillar_name']}",
+                    "answer": p["initiatives_and_practices"],
+                    "reasoning": "",
+                    "timestamp": "",
+                }
+                for p in out["pillars_analysis"]
+            ]
+        out_impact = dict(out.get("key_findings_and_impact") or {})
+        if "survey_and_qualitative_feedback" in edited:
+            out_impact["survey_and_qualitative_feedback"] = str(edited.get("survey_and_qualitative_feedback") or "").strip()
+        if "progress_against_objectives" in edited:
+            out_impact["progress_against_objectives"] = str(edited.get("progress_against_objectives") or "").strip()
+        out["key_findings_and_impact"] = out_impact
+
+        raw_fb = edited.get("feedback_and_next_steps")
+        if isinstance(raw_fb, dict):
+            out["feedback_and_next_steps"] = {
+                "key_observations": [str(x).strip() for x in (raw_fb.get("key_observations") or []) if str(x).strip()] or payload["feedback_and_next_steps"].get("key_observations", []),
+                "areas_of_opportunity": [str(x).strip() for x in (raw_fb.get("areas_of_opportunity") or []) if str(x).strip()] or payload["feedback_and_next_steps"].get("areas_of_opportunity", []),
+                "suggested_next_steps": [str(x).strip() for x in (raw_fb.get("suggested_next_steps") or []) if str(x).strip()] or payload["feedback_and_next_steps"].get("suggested_next_steps", []),
+            }
+        if edited.get("conclusion"):
+            out["conclusion"] = str(edited["conclusion"]).strip()
+        log.info("Completed Pass-2 human prose polish using %s.", model)
+        return out
+    except Exception as exc:
+        log.warning("Pass-2 prose polish skipped due to error (%s); keeping Pass-1 output.", exc)
+        return analysis
+
+
 # --- Main entry point -----------------------------------------------------------
-def analyze_video(path: Path, ref: dict) -> dict:
+def analyze_video(path: Path, ref: dict, focus_hint: str = "") -> dict:
     """Upload the video, ask Gemini for transcript + answers, return parsed dict."""
     client = get_client()
     file_obj = upload_and_wait(client, path, ref)
+    prompt_text = build_prompt(focus_hint=focus_hint)
 
     candidate_models = [config.GEMINI_MODEL]
     fallback = getattr(config, "GEMINI_FALLBACK_MODEL", "").strip()
@@ -454,7 +636,7 @@ def analyze_video(path: Path, ref: dict) -> dict:
             try:
                 response = client.models.generate_content(
                     model=current_model,
-                    contents=[file_obj, build_prompt()],
+                    contents=[file_obj, prompt_text],
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
                         response_schema=EHAReportAnalysis,
@@ -513,6 +695,9 @@ def analyze_video(path: Path, ref: dict) -> dict:
         data = parse_model_json(response.text or "")
     analysis = normalize_analysis(data)
     warnings = quality_check(analysis)
+    if getattr(config, "ENABLE_PROSE_POLISH", True):
+        analysis = polish_report_prose(client, used_model, analysis, warnings=warnings)
+        warnings = quality_check(analysis)
     analysis["quality_warnings"] = warnings
     for w in warnings:
         log.warning("EHA quality check: %s", w)

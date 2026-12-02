@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261201" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261203" />
 </head>
 <body>
   <header class="topbar">
@@ -85,6 +85,12 @@
                 <small>Checks both spoken points and slide content</small>
               </span>
             </label>
+
+            <div class="focus-field">
+              <label class="focus-label" for="focus-input">Focus on specific company or segment <span>(optional)</span></label>
+              <input id="focus-input" type="text" maxlength="200" autocomplete="off"
+                     placeholder="e.g. Adirondack Studios or 00:00 - 30:22" />
+            </div>
           </div>
 
           <div class="generate-btn-row">
@@ -128,6 +134,7 @@
         </div>
 
         <div id="report" hidden>
+          <div id="r-multi-notice" class="note multi-notice" role="status" hidden></div>
           <div class="report-head">
             <div>
               <div class="eyebrow">EHA | Insights &amp; Analysis Report</div>
@@ -245,6 +252,6 @@
     <span>Employee Happiness Awards | Confidential</span>
   </footer>
 
-  <script src="/static/app.js?v=20261201"></script>
+  <script src="/static/app.js?v=20261202"></script>
 </body>
 </html>
