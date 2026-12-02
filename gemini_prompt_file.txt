@@ -94,16 +94,26 @@ Example of the expected style:
 5. Conclusion (one short paragraph)
 Provide a balanced summary of the organisation's strengths, reported outcomes and clearest next priorities. Avoid exaggerated words ("unprecedented", "exemplary", "industry-leading"), avoid causal phrases ("contributed to lifting...", "drove..."), and apply the Portability Test to the final sentence: if your closing line could fit any other company in that industry (such as "...will help the company maintain workforce stability within a competitive brokerage market" or "...as it scales"), DELETE IT and end on a concrete takeaway specific to this organisation (for example, "Raising quarterly survey participation above 66.2% and comparing turnover against Dubai brokerage averages are the clearest next priorities.").
 
+INTERNAL EVIDENCE LOG (`evidence_records` — NOT SHOWN IN CLIENT PDF):
+Populate `evidence_records` with 8 to 15 structured evidence entries covering every headline figure in `measurable_outcomes`, key company details, and major factual claims from both the presentation and Q&A:
+- `claim`: concise statement of the fact, metric, observation, or next step.
+- `source_type`: `"presentation"` (spoken presentation or slide), `"qa"` (Q&A discussion), `"analysis"` (EHA analytical observation), or `"recommendation"` (suggested next step).
+- `source_timestamp`: approximate `mm:ss` timestamp in the recording (leave `""` for `"analysis"` or `"recommendation"`).
+- `evidence`: brief quote or slide fact supporting the claim.
+- `confidence`: float between `0.0` and `1.0` (`>= 0.85` when clearly stated/shown; `< 0.60` if uncertain).
+- `verification_status`: `"supported"` when directly backed by the presentation/Q&A, `"unverified"` if uncertain (never include unverified figures in the report prose or table), or `"contradicted"` if conflicting figures were stated.
+- `report_section`: section where used (`"Company Information"`, `"Executive Overview"`, `"Employee Initiatives & Practices"`, `"Key Findings & Impact"`, `"Feedback & Next Steps"`, or `"Conclusion"`).
+
 Return ONLY a single, valid JSON object (no markdown, no backticks, no commentary) with exactly this structure:
 {
   "company_info": {
     "company_name": "<exact company name, or 'Not mentioned'>",
     "award_category": "<exact official award category, or 'Not mentioned'>",
     "awards_edition": "Employee Happiness Awards UAE 2026",
-    "industry": "<industry sector as presented>",
+    "industry": "<industry sector as presented, or 'Not specified'>",
     "employee_headcount": "<active/licensed workforce size as presented, or 'Not specified'>",
     "year_of_establishment": "<year founded, or 'Not specified'>",
-    "presenter_name_and_designation": "<full name(s) and job title(s) of presenter(s)>"
+    "presenter_name_and_designation": "<full name(s) and job title(s) of presenter(s), or 'Not specified'>"
   },
   "multiple_presentations_detected": "<empty string '' if single company; otherwise brief note naming any additional company presentation and transition point excluded from this report>",
   "executive_overview": "<2 short paragraphs, separated by a blank line>",
@@ -131,5 +141,16 @@ Return ONLY a single, valid JSON object (no markdown, no backticks, no commentar
     "suggested_next_steps": ["<practical step building on an existing initiative>"]
   },
   "conclusion": "<one short balanced paragraph ending on a concrete point>",
+  "evidence_records": [
+    {
+      "claim": "<factual claim or metric>",
+      "source_type": "<presentation | qa | analysis | recommendation>",
+      "source_timestamp": "<mm:ss or empty>",
+      "evidence": "<direct quote or slide detail>",
+      "confidence": 0.95,
+      "verification_status": "supported",
+      "report_section": "<Key Findings & Impact | Company Information | Executive Overview | Employee Initiatives & Practices | Feedback & Next Steps | Conclusion>"
+    }
+  ],
   "transcript": "<full verbatim transcript with speaker labels>"
 }

@@ -17,6 +17,7 @@ from google.genai import errors, types
 from pydantic import BaseModel, Field
 
 import config
+from evidence_validator import normalize_evidence_records, validate_and_filter_evidence
 
 log = logging.getLogger(__name__)
 
@@ -66,6 +67,16 @@ class FeedbackAndNextSteps(BaseModel):
     suggested_next_steps: list[str] = Field(default_factory=list, description="Practical, organisation-specific steps that build on existing initiatives; no entirely new programmes or long-term strategies.")
 
 
+class EvidenceRecord(BaseModel):
+    claim: str = Field(description="Concise factual claim, metric, observation, or recommendation")
+    source_type: str = Field(default="presentation", description="presentation | qa | presentation_or_qa | analysis | recommendation")
+    source_timestamp: str = Field(default="", description="Approximate mm:ss timestamp in the video, or empty for analytical items")
+    evidence: str = Field(default="", description="Supporting quote or slide detail from the presentation or Q&A")
+    confidence: float = Field(default=0.95, description="Confidence score between 0.0 and 1.0")
+    verification_status: str = Field(default="supported", description="supported | unverified | contradicted")
+    report_section: str = Field(default="", description="Section of the report where this claim is used")
+
+
 class EHAReportAnalysis(BaseModel):
     company_info: CompanyInfo = Field(default_factory=CompanyInfo)
     multiple_presentations_detected: str = Field(default="", description="Empty if the recording covers a single company; otherwise brief note naming any additional company presentation and transition point excluded from this report")
@@ -74,7 +85,25 @@ class EHAReportAnalysis(BaseModel):
     key_findings_and_impact: KeyFindingsAndImpact = Field(default_factory=KeyFindingsAndImpact)
     feedback_and_next_steps: FeedbackAndNextSteps = Field(default_factory=FeedbackAndNextSteps)
     conclusion: str = Field(description="Balanced summary of strengths, demonstrated outcomes and opportunities for continued improvement, in plain language")
+    evidence_records: list[EvidenceRecord] = Field(default_factory=list, description="Internal structured evidence records backing key metrics and factual claims")
     transcript: str = Field(default="", description="Full verbatim transcript with speaker labels")
+
+
+class DetectedPresentation(BaseModel):
+    company_name: str = Field(description="Exact company name presented in this segment")
+    presenter_name_and_designation: str = Field(default="Not specified", description="Presenter name(s) and designation(s); combine co-presenters from the same company")
+    award_category: str = Field(default="Not mentioned", description="Official EHA award category nominated, or 'Not mentioned'")
+    start_time: str = Field(description="Segment start timestamp in MM:SS or HH:MM:SS")
+    end_time: str = Field(description="Segment end timestamp in MM:SS or HH:MM:SS, including associated Q&A")
+    includes_qa: bool = Field(default=True, description="Whether associated Q&A discussion is included in this segment")
+    confidence: float = Field(default=0.95, description="Boundary and identity confidence between 0.0 and 1.0")
+    notes: str = Field(default="", description="Short note on co-presenters, Q&A window, or slide transitions")
+
+
+class PresentationDetectionResult(BaseModel):
+    presentations: list[DetectedPresentation] = Field(default_factory=list, description="Chronological list of distinct company presentations in the video")
+    total_duration: str = Field(default="", description="Approximate total recording duration in MM:SS or HH:MM:SS")
+    notes: str = Field(default="", description="Brief note on any excluded moderator housekeeping or non-company segments")
 
 
 class PolishedEHAProse(BaseModel):
@@ -123,7 +152,7 @@ def _format_category_pillar_guidance() -> str:
     return "\n".join(lines)
 
 
-def build_prompt(focus_hint: str = "") -> str:
+def build_prompt(focus_hint: str = "", isolated_segment: bool = False) -> str:
     """Load prompt template from file, inject category-to-pillar guidance and optional focus hint."""
     if PROMPT_FILE.exists():
         template = PROMPT_FILE.read_text(encoding="utf-8")
@@ -132,11 +161,19 @@ def build_prompt(focus_hint: str = "") -> str:
     prompt = template.replace("{CATEGORY_PILLAR_GUIDANCE}", _format_category_pillar_guidance())
     hint = (focus_hint or "").strip()
     if hint:
-        prompt += (
-            "\n\nTARGET ORGANISATION / SEGMENT OVERRIDE:\n"
-            f"Focus this report EXCLUSIVELY on: {hint}. "
-            "Ignore any other organisation's presentation or Q&A outside this target, and note any excluded presentation in `multiple_presentations_detected`.\n"
-        )
+        if isolated_segment:
+            prompt += (
+                "\n\nTARGET ORGANISATION / ISOLATED SEGMENT OVERRIDE:\n"
+                f"Generate an independent standalone report EXCLUSIVELY for: {hint}. "
+                "Never include facts, headcount, initiatives, quotes, or figures from any other organisation. "
+                "Because every company in the session receives its own separate report, leave `multiple_presentations_detected` as an empty string (`\"\"`).\n"
+            )
+        else:
+            prompt += (
+                "\n\nTARGET ORGANISATION / SEGMENT OVERRIDE:\n"
+                f"Focus this report EXCLUSIVELY on: {hint}. "
+                "Ignore any other organisation's presentation or Q&A outside this target, and note any excluded presentation in `multiple_presentations_detected`.\n"
+            )
     return prompt
 
 
@@ -152,7 +189,7 @@ def get_client() -> genai.Client:
     if _CLIENT is None:
         _CLIENT = genai.Client(
             api_key=config.GEMINI_API_KEY,
-            http_options=types.HttpOptions(client_args={"timeout": 60.0}),
+            http_options=types.HttpOptions(client_args={"timeout": 240.0}),
         )
     return _CLIENT
 
@@ -337,6 +374,7 @@ def normalize_analysis(data: dict) -> dict:
         })
 
     multiple_presentations_detected = _clean(data.get("multiple_presentations_detected"))
+    evidence_records = normalize_evidence_records(data.get("evidence_records"))
 
     return {
         "company_info": company_info,
@@ -346,6 +384,7 @@ def normalize_analysis(data: dict) -> dict:
         "key_findings_and_impact": key_findings_and_impact,
         "feedback_and_next_steps": feedback_and_next_steps,
         "conclusion": conclusion,
+        "evidence_records": evidence_records,
         "transcript": transcript,
         # Top-level legacy aliases for maximum backward compatibility
         "company_name": company_name,
@@ -609,13 +648,24 @@ def polish_report_prose(
         return analysis
 
 
-# --- Main entry point -----------------------------------------------------------
-def analyze_video(path: Path, ref: dict, focus_hint: str = "") -> dict:
-    """Upload the video, ask Gemini for transcript + answers, return parsed dict."""
-    client = get_client()
-    file_obj = upload_and_wait(client, path, ref)
-    prompt_text = build_prompt(focus_hint=focus_hint)
+def _dedupe_warnings(items: list[str]) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in items:
+        s = str(item or "").strip()
+        if s and s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
 
+
+def _generate_with_model_fallback(
+    client: Any,
+    contents: list[Any],
+    response_schema: Any,
+    temperature: float = 0.1,
+) -> tuple[Any, str]:
+    """Invoke Gemini structured JSON generation with automatic fallback across configured models."""
     candidate_models = [config.GEMINI_MODEL]
     fallback = getattr(config, "GEMINI_FALLBACK_MODEL", "").strip()
     if fallback and fallback != config.GEMINI_MODEL:
@@ -626,40 +676,47 @@ def analyze_video(path: Path, ref: dict, focus_hint: str = "") -> dict:
     last_err = None
 
     for m_idx, current_model in enumerate(candidate_models):
-        has_fallback = (m_idx < len(candidate_models) - 1)
+        has_fallback = m_idx < len(candidate_models) - 1
         max_attempts = 1 if has_fallback else 2
-
-        log.info("Requesting analysis from %s (attempt limit: %d)...", current_model, max_attempts)
+        log.info("Requesting %s from %s (attempt limit: %d)...", getattr(response_schema, "__name__", "JSON"), current_model, max_attempts)
 
         model_succeeded = False
         for attempt in range(1, max_attempts + 1):
             try:
                 response = client.models.generate_content(
                     model=current_model,
-                    contents=[file_obj, prompt_text],
+                    contents=contents,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
-                        response_schema=EHAReportAnalysis,
-                        temperature=0.1,
+                        response_schema=response_schema,
+                        temperature=temperature,
                     ),
                 )
                 used_model = current_model
                 model_succeeded = True
-                log.info("Successfully received analysis from %s!", current_model)
+                log.info("Successfully received response from %s!", current_model)
                 break
             except errors.APIError as e:
                 last_err = e
                 status_code = getattr(e, "code", None)
                 err_msg = getattr(e, "message", str(e))
-                is_transient = (status_code in (503, 429, 500) or "high demand" in err_msg.lower() or "unavailable" in err_msg.lower())
+                is_transient = (
+                    status_code in (503, 429, 500)
+                    or "high demand" in err_msg.lower()
+                    or "unavailable" in err_msg.lower()
+                )
                 if is_transient and has_fallback:
-                    log.warning("Gemini %s is experiencing high demand (status %s). Switching immediately to fallback model %s...",
-                                current_model, status_code, candidate_models[m_idx + 1])
+                    log.warning(
+                        "Gemini %s is experiencing high demand (status %s). Switching immediately to fallback model %s...",
+                        current_model, status_code, candidate_models[m_idx + 1],
+                    )
                     break
-                elif is_transient and attempt < max_attempts:
+                if is_transient and attempt < max_attempts:
                     backoff = attempt * 3
-                    log.warning("Gemini %s returned %s on attempt %d/%d ('%s'). Retrying in %ds...",
-                                current_model, status_code, attempt, max_attempts, err_msg, backoff)
+                    log.warning(
+                        "Gemini %s returned %s on attempt %d/%d ('%s'). Retrying in %ds...",
+                        current_model, status_code, attempt, max_attempts, err_msg, backoff,
+                    )
                     time.sleep(backoff)
                 else:
                     if not has_fallback:
@@ -668,12 +725,22 @@ def analyze_video(path: Path, ref: dict, focus_hint: str = "") -> dict:
             except Exception as e:
                 last_err = e
                 err_str = str(e).lower()
-                is_transient = ("503" in err_str or "429" in err_str or "high demand" in err_str or "unavailable" in err_str or "deadline" in err_str or "timeout" in err_str or "timed out" in err_str)
+                is_transient = (
+                    "503" in err_str
+                    or "429" in err_str
+                    or "high demand" in err_str
+                    or "unavailable" in err_str
+                    or "deadline" in err_str
+                    or "timeout" in err_str
+                    or "timed out" in err_str
+                )
                 if is_transient and has_fallback:
-                    log.warning("Gemini %s transient error / timeout (%s). Switching immediately to fallback model %s...",
-                                current_model, e, candidate_models[m_idx + 1])
+                    log.warning(
+                        "Gemini %s transient error / timeout (%s). Switching immediately to fallback model %s...",
+                        current_model, e, candidate_models[m_idx + 1],
+                    )
                     break
-                elif is_transient and attempt < max_attempts:
+                if is_transient and attempt < max_attempts:
                     backoff = attempt * 3
                     log.warning("Gemini transient error on attempt %d/%d (%s). Retrying in %ds...", attempt, max_attempts, e, backoff)
                     time.sleep(backoff)
@@ -686,7 +753,100 @@ def analyze_video(path: Path, ref: dict, focus_hint: str = "") -> dict:
             break
 
     if response is None:
-        raise GeminiProcessingError(f"Gemini analysis failed across models ({', '.join(candidate_models)}): {last_err}")
+        raise GeminiProcessingError(f"Gemini request failed across models ({', '.join(candidate_models)}): {last_err}")
+    return response, used_model
+
+
+_DETECTION_PROMPT_TEMPLATE = """You are a session segmentation analyst for the Employee Happiness Awards (EHA).
+Watch and listen to the entire judging session recording from start to finish and identify every distinct ORGANISATION / COMPANY presentation in chronological order.
+
+CRITICAL SEGMENTATION RULES:
+1. One entry per distinct company: If two or more co-presenters represent the SAME company (for example, an HR Director and a Head of Sales co-presenting together or handing off mid-deck), group them into ONE single presentation entry and list all their names and titles in `presenter_name_and_designation`. Never split a single company's co-presenters into separate entries.
+2. Include associated Q&A: Each company's `[start_time, end_time]` window must start when that company is introduced or begins presenting and end AFTER that company's Q&A discussion concludes (just before the next company is introduced or before closing moderator housekeeping). Set `includes_qa: true` when Q&A is present.
+3. Exclude pure moderator/jury housekeeping: Waiting-room pauses, internal moderator briefings, or scheduling discussions where no company is presenting (such as a trailing moderator briefing after the final presenter leaves) must NOT be listed as a company presentation. End the preceding company's `end_time` when their Q&A concludes, and mention any excluded housekeeping window in top-level `notes`.
+4. Format timestamps clearly as `MM:SS` (e.g. `00:00`, `26:33`, `30:22`, `57:12`) or `HH:MM:SS` (e.g. `01:12:13`).
+5. Match `award_category` to one of the official EHA categories below when stated or shown on slides; otherwise write `"Not mentioned"`:
+{CATEGORY_NAMES}
+6. Set `confidence` (`0.0` to `1.0`) based on how clearly the company identity and transition boundaries are established (`>= 0.85` when clear; `< 0.80` if uncertain).
+"""
+
+
+def normalize_detected_presentations(data: dict) -> dict:
+    """Normalize raw model output for multi-presentation detection."""
+    raw_list = data.get("presentations") or []
+    presentations: list[dict[str, Any]] = []
+    if isinstance(raw_list, list):
+        for idx, item in enumerate(raw_list, 1):
+            if not isinstance(item, dict):
+                continue
+            cname = str(item.get("company_name") or "").strip()
+            if not cname:
+                continue
+            try:
+                conf = float(item.get("confidence", 0.9))
+                conf = max(0.0, min(1.0, conf))
+            except (TypeError, ValueError):
+                conf = 0.9
+            presentations.append({
+                "index": idx,
+                "company_name": cname,
+                "presenter_name_and_designation": str(item.get("presenter_name_and_designation") or "Not specified").strip() or "Not specified",
+                "award_category": str(item.get("award_category") or "Not mentioned").strip() or "Not mentioned",
+                "start_time": str(item.get("start_time") or "00:00").strip() or "00:00",
+                "end_time": str(item.get("end_time") or "").strip(),
+                "includes_qa": bool(item.get("includes_qa", True)),
+                "confidence": round(conf, 3),
+                "notes": str(item.get("notes") or "").strip(),
+            })
+
+    needs_manual_review = (
+        len(presentations) != 1
+        or any(p["confidence"] < 0.80 or not p["end_time"] for p in presentations)
+    )
+    return {
+        "presentations": presentations,
+        "total_duration": str(data.get("total_duration") or "").strip(),
+        "notes": str(data.get("notes") or "").strip(),
+        "needs_manual_review": needs_manual_review,
+    }
+
+
+def detect_presentations(path: Path, ref: dict) -> dict:
+    """Upload recording to Gemini File API and detect all distinct company presentations and boundaries."""
+    client = get_client()
+    file_obj = upload_and_wait(client, path, ref)
+    cat_names = "\n".join(f"- {c['name']}" for c in config.EHA_CONFIRMED_CATEGORIES)
+    prompt_text = _DETECTION_PROMPT_TEMPLATE.replace("{CATEGORY_NAMES}", cat_names)
+
+    response, used_model = _generate_with_model_fallback(
+        client,
+        contents=[file_obj, prompt_text],
+        response_schema=PresentationDetectionResult,
+        temperature=0.0,
+    )
+    parsed = getattr(response, "parsed", None)
+    if isinstance(parsed, PresentationDetectionResult):
+        data = parsed.model_dump()
+    else:
+        data = parse_model_json(response.text or "")
+    out = normalize_detected_presentations(data)
+    out["model"] = used_model
+    return out
+
+
+# --- Main entry point -----------------------------------------------------------
+def analyze_video(path: Path, ref: dict, focus_hint: str = "", isolated_segment: bool = False) -> dict:
+    """Upload the video, ask Gemini for transcript + answers, return parsed dict."""
+    client = get_client()
+    file_obj = upload_and_wait(client, path, ref)
+    prompt_text = build_prompt(focus_hint=focus_hint, isolated_segment=isolated_segment)
+
+    response, used_model = _generate_with_model_fallback(
+        client,
+        contents=[file_obj, prompt_text],
+        response_schema=EHAReportAnalysis,
+        temperature=0.1,
+    )
 
     parsed = getattr(response, "parsed", None)
     if isinstance(parsed, (EHAReportAnalysis, VideoAnalysis)):
@@ -694,10 +854,17 @@ def analyze_video(path: Path, ref: dict, focus_hint: str = "") -> dict:
     else:
         data = parse_model_json(response.text or "")
     analysis = normalize_analysis(data)
-    warnings = quality_check(analysis)
+    if isolated_segment:
+        analysis["multiple_presentations_detected"] = ""
+
+    ver_report = validate_and_filter_evidence(analysis)
+    warnings = _dedupe_warnings(quality_check(analysis) + ver_report["warnings"])
+
     if getattr(config, "ENABLE_PROSE_POLISH", True):
         analysis = polish_report_prose(client, used_model, analysis, warnings=warnings)
-        warnings = quality_check(analysis)
+        ver_report = validate_and_filter_evidence(analysis)
+        warnings = _dedupe_warnings(quality_check(analysis) + ver_report["warnings"])
+
     analysis["quality_warnings"] = warnings
     for w in warnings:
         log.warning("EHA quality check: %s", w)

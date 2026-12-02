@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/styles.css?v=20261203" />
+  <link rel="stylesheet" href="/static/styles.css?v=20261204" />
 </head>
 <body>
   <header class="topbar">
@@ -86,8 +86,17 @@
               </span>
             </label>
 
+            <label class="toggle-control" title="Detects all companies in uncut recordings, lets you verify boundaries, and generates a separate report per company.">
+              <input type="checkbox" id="multi-detect-toggle" checked />
+              <span class="toggle-track"></span>
+              <span class="toggle-text">
+                <strong>Auto-detect multiple presentations</strong>
+                <small>Splits uncut multi-company sessions into separate reports</small>
+              </span>
+            </label>
+
             <div class="focus-field">
-              <label class="focus-label" for="focus-input">Focus on specific company or segment <span>(optional)</span></label>
+              <label class="focus-label" for="focus-input">Focus on specific company or segment <span>(optional override)</span></label>
               <input id="focus-input" type="text" maxlength="200" autocomplete="off"
                      placeholder="e.g. Adirondack Studios or 00:00 - 30:22" />
             </div>
@@ -133,7 +142,39 @@
           <p>Upload a video and select Generate report to get started.</p>
         </div>
 
+        <!-- Multi-presentation manual review / verification fallback -->
+        <div id="segments-review" class="segments-review" hidden>
+          <div class="segments-head">
+            <div>
+              <div class="eyebrow">Session Segmentation</div>
+              <h2 id="seg-heading" class="seg-heading">Review detected presentations</h2>
+              <p id="seg-sub" class="seg-sub">Verify company names and start/end boundaries before generating independent reports.</p>
+            </div>
+            <span id="seg-duration" class="badge" hidden></span>
+          </div>
+          <div id="seg-notes" class="note seg-notes" hidden></div>
+          <datalist id="eha-category-list"></datalist>
+          <div id="seg-list" class="seg-list"></div>
+          <div class="seg-toolbar">
+            <button id="seg-add-btn" class="btn btn-secondary btn-sm" type="button">+ Add presentation</button>
+          </div>
+          <div class="seg-actions">
+            <button id="seg-confirm-btn" class="btn btn-primary" type="button">
+              <span class="spinner" aria-hidden="true"></span>
+              <span id="seg-confirm-label">Generate selected reports</span>
+            </button>
+            <button id="seg-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>
+          </div>
+        </div>
+
         <div id="report" hidden>
+          <div id="r-batch-bar" class="batch-bar" hidden>
+            <div class="batch-bar-head">
+              <span id="r-batch-count" class="batch-count"></span>
+              <button id="dl-all-pdfs" class="btn btn-secondary btn-sm" type="button">Download all PDFs</button>
+            </div>
+            <div id="r-batch-tabs" class="batch-tabs" role="tablist" aria-label="Generated company reports"></div>
+          </div>
           <div id="r-multi-notice" class="note multi-notice" role="status" hidden></div>
           <div class="report-head">
             <div>
@@ -252,6 +293,6 @@
     <span>Employee Happiness Awards | Confidential</span>
   </footer>
 
-  <script src="/static/app.js?v=20261202"></script>
+  <script src="/static/app.js?v=20261204"></script>
 </body>
 </html>

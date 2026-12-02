@@ -1,12 +1,16 @@
 """Central configuration. All tunables and secrets are loaded here.
 
 Secrets come from a `.env` file in the project root (see `.env.example`).
+Category-to-pillar mappings come from `eha_categories.json` (overridable via `EHA_CATEGORIES_FILE`)
+so categories and pillars can be reconfigured without modifying Python source code.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -60,14 +64,14 @@ VIDEO_MIME_TYPES = {
     ".avi": "video/x-msvideo",
 }
 
-# --- EHA Report Settings & Category-to-Pillar Mappings -----------------------
+# --- EHA Report Settings & Configurable Category-to-Pillar Mappings ----------
 REPORT_TITLE = "EHA | Insights & Analysis Report"
 PDF_FOOTER_TEXT = "Employee Happiness Awards | Confidential"
 DEFAULT_AWARDS_EDITION = "Employee Happiness Awards UAE 2026"
 EHA_LOGO_PATH = STATIC_DIR / "eha_logo.png"
+EHA_CATEGORIES_FILE = Path(os.getenv("EHA_CATEGORIES_FILE", str(BASE_DIR / "eha_categories.json")))
 
-# The six pillars of the employee lifecycle
-EHA_LIFECYCLE_PILLARS = [
+_DEFAULT_PILLARS = [
     "Attraction & Onboarding",
     "Learning & Growth",
     "Well-being",
@@ -76,159 +80,9 @@ EHA_LIFECYCLE_PILLARS = [
     "Retention & Exit",
 ]
 
-# Official 25 EHA Confirmed Company Categories with descriptions and pillar mappings
-EHA_CONFIRMED_CATEGORIES = [
-    {
-        "id": 1,
-        "name": "Best Employee Wellness Initiative",
-        "pillars": ["Well-being", "Culture"],
-        "desc": "Honours impactful wellness programs enhancing physical or emotional well-being, demonstrating strong execution and measurable improvements in productivity, and overall employee satisfaction.",
-    },
-    {
-        "id": 2,
-        "name": "Best Flexible Working Program",
-        "pillars": ["Well-being", "Culture", "Leadership & Strategy"],
-        "desc": "Recognizes effective remote, hybrid, or onsite models that balance performance and well-being, improve happiness, reduce costs, and align flexible working practices with overall business goals.",
-    },
-    {
-        "id": 3,
-        "name": "Best Workspace Design",
-        "pillars": ["Well-being", "Culture"],
-        "desc": "Celebrates smart, ergonomic, and wellness-driven workplaces that reflect company culture and boost productivity through thoughtful collaboration zones, innovative meeting spaces, and rejuvenation areas.",
-    },
-    {
-        "id": 4,
-        "name": "Most Supportive ‘Return to Work’ Program",
-        "pillars": ["Attraction & Onboarding", "Learning & Growth", "Well-being", "Culture"],
-        "desc": "Honours organizations enabling smooth comebacks, especially for women and caregivers, through flexibility, mentoring, fair pay, and structured growth pathways that support successful workforce reintegration.",
-    },
-    {
-        "id": 5,
-        "name": "Best Workplace for Parents in the UAE",
-        "pillars": ["Well-being", "Culture", "Retention & Exit"],
-        "desc": "Recognizes companies supporting working parents with flexibility, inclusive leave policies, childcare access, and an empathetic culture that enables balancing family needs with career growth.",
-    },
-    {
-        "id": 6,
-        "name": "Best Diversity and Inclusion Program",
-        "pillars": ["Culture", "Leadership & Strategy", "Attraction & Onboarding"],
-        "desc": "Rewards workplaces creating diverse, equitable environments across age, gender, ethnicity, and nationality, ensuring all employees feel valued, included, and empowered.",
-    },
-    {
-        "id": 7,
-        "name": "Best Employee Reward & Recognition Strategy",
-        "pillars": ["Culture", "Retention & Exit", "Well-being"],
-        "desc": "Honours innovative, fair rewards tailored to multi-generational teams, addressing evolving motivators across Gen Z, Millennials, and beyond.",
-    },
-    {
-        "id": 8,
-        "name": "Best L&D Strategy",
-        "pillars": ["Learning & Growth", "Leadership & Strategy"],
-        "desc": "Recognizes organizations offering advanced learning programs that prepare employees for future business needs while supporting their long-term professional growth.",
-    },
-    {
-        "id": 9,
-        "name": "Best Internship Program",
-        "pillars": ["Attraction & Onboarding", "Learning & Growth"],
-        "desc": "Celebrates companies nurturing young talent through structured internships that offer real experience, mentorship, and future career pathways.",
-    },
-    {
-        "id": 10,
-        "name": "Best Leadership Succession Strategy",
-        "pillars": ["Leadership & Strategy", "Learning & Growth", "Retention & Exit"],
-        "desc": "Honours structured, forward-looking programs that identify and develop high-potential talent for future leadership roles internally, ensuring business continuity and growth.",
-    },
-    {
-        "id": 11,
-        "name": "Best ‘Women-in-Leadership’ Program",
-        "pillars": ["Leadership & Strategy", "Culture", "Learning & Growth"],
-        "desc": "Recognizes organizations advancing women leaders by creating inclusive cultures, equitable opportunities, and clear pathways for female career progression.",
-    },
-    {
-        "id": 12,
-        "name": "Talent Acquisition Strategy of the Year",
-        "pillars": ["Attraction & Onboarding", "Culture"],
-        "desc": "Celebrates recruitment teams using innovative hiring methods, strong employer branding, analytics, and digital platforms, including social media, to attract and secure top talent aligned with long-term business goals.",
-    },
-    {
-        "id": 13,
-        "name": "Best Employee Induction Program",
-        "pillars": ["Attraction & Onboarding", "Culture", "Learning & Growth"],
-        "desc": "Honours onboarding programs that integrate new employees quickly and smoothly, strengthening adaptation, cultural alignment, and early productivity.",
-    },
-    {
-        "id": 14,
-        "name": "Best Community Impact Initiative",
-        "pillars": ["Culture", "Leadership & Strategy"],
-        "desc": "Recognizes organizations embedding community engagement into their ethos and involving employees in creating meaningful, measurable social impact.",
-    },
-    {
-        "id": 15,
-        "name": "Best Retention Initiative",
-        "pillars": ["Retention & Exit", "Culture", "Well-being"],
-        "desc": "Celebrates companies achieving high retention through strategies that build loyalty, motivation, and long-term employee satisfaction.",
-    },
-    {
-        "id": 16,
-        "name": "Best Employee Driven Business Change",
-        "pillars": ["Culture", "Leadership & Strategy", "Well-being"],
-        "desc": "Honours workplaces where employee feedback and ideas directly inspire positive cultural or business transformation.",
-    },
-    {
-        "id": 17,
-        "name": "Best Use of Technology & AI in HR",
-        "pillars": ["Leadership & Strategy", "Culture", "Attraction & Onboarding"],
-        "desc": "Recognizes organizations transforming HR through AI, analytics, automation, and digital solutions to enhance employee experience and amplify business impact.",
-    },
-    {
-        "id": 18,
-        "name": "Best Use of Technology to Drive Learning Initiatives",
-        "pillars": ["Learning & Growth", "Leadership & Strategy"],
-        "desc": "Celebrates organizations offering tech-enabled, real-time learning solutions that build capability and deliver measurable performance impact.",
-    },
-    {
-        "id": 19,
-        "name": "Best Inclusion Strategy for People of Determination",
-        "pillars": ["Culture", "Well-being", "Attraction & Onboarding"],
-        "desc": "Honours organizations fostering inclusive, accessible environments through supportive infrastructure, policies, training, and equal opportunity practices.",
-    },
-    {
-        "id": 20,
-        "name": "Best Company to Work For – Large",
-        "pillars": EHA_LIFECYCLE_PILLARS,
-        "desc": "Recognizes companies with 250+ employees that maintain progressive, fair, and people-centric workplaces.",
-    },
-    {
-        "id": 21,
-        "name": "Best Company to Work For – Medium",
-        "pillars": EHA_LIFECYCLE_PILLARS,
-        "desc": "Honours organizations with 50–249 employees creating positive, supportive, and engaging workplaces.",
-    },
-    {
-        "id": 22,
-        "name": "Best Company to Work For – Small",
-        "pillars": EHA_LIFECYCLE_PILLARS,
-        "desc": "Celebrates companies under 50 employees that ensure a happy, fair, and growth-focused workplace culture.",
-    },
-    {
-        "id": 23,
-        "name": "HR Team of the Year",
-        "pillars": EHA_LIFECYCLE_PILLARS,
-        "desc": "Honours HR teams leading transformative, high-impact practices that elevate employee happiness and drive strong business performance.",
-    },
-    {
-        "id": 24,
-        "name": "Excellence in Emiratization (New Category)",
-        "pillars": ["Attraction & Onboarding", "Learning & Growth", "Leadership & Strategy", "Culture"],
-        "desc": "Recognizes companies committed to advancing Emirati talent through structured development pathways, leadership opportunities, and long-term national workforce investment.",
-    },
-    {
-        "id": 25,
-        "name": "Best Workplace for Gen Z (New Category)",
-        "pillars": ["Culture", "Well-being", "Learning & Growth", "Attraction & Onboarding"],
-        "desc": "Celebrates organizations aligned with Gen Z values, flexibility, inclusivity, authenticity, digital-first culture, and meaningful purpose at work.",
-    },
-]
+EHA_LIFECYCLE_PILLARS: list[str] = list(_DEFAULT_PILLARS)
+EHA_CONFIRMED_CATEGORIES: list[dict[str, Any]] = []
+CATEGORY_PILLAR_MAPPING: dict[str, list[str]] = {}
 
 
 def _normalize_category_key(text: str) -> str:
@@ -241,42 +95,46 @@ def _normalize_category_key(text: str) -> str:
     return s
 
 
-# Build normalized lookup dictionary covering all 25 categories and common aliases
-CATEGORY_PILLAR_MAPPING: dict[str, list[str]] = {}
-for cat in EHA_CONFIRMED_CATEGORIES:
-    norm_name = _normalize_category_key(cat["name"])
-    CATEGORY_PILLAR_MAPPING[norm_name] = cat["pillars"]
-    # Strip optional parenthetical qualifiers (e.g. "(new category)")
-    clean_name = re.sub(r"\s*\(.*?\)", "", norm_name).strip()
-    CATEGORY_PILLAR_MAPPING[clean_name] = cat["pillars"]
+def reload_category_config(path: Path | str | None = None) -> None:
+    """Load or reload category-to-pillar mappings from external JSON without modifying code."""
+    cfg_path = Path(path) if path else Path(os.getenv("EHA_CATEGORIES_FILE", str(EHA_CATEGORIES_FILE)))
+    raw = json.loads(cfg_path.read_text(encoding="utf-8"))
 
-# Additional common aliases for presenter abbreviations
-CATEGORY_PILLAR_MAPPING.update({
-    "best company to work for": EHA_LIFECYCLE_PILLARS,
-    "best ld strategy": ["Learning & Growth", "Leadership & Strategy"],
-    "best landd strategy": ["Learning & Growth", "Leadership & Strategy"],
-    "best learning and development strategy": ["Learning & Growth", "Leadership & Strategy"],
-    "women in leadership": ["Leadership & Strategy", "Culture", "Learning & Growth"],
-    "people of determination": ["Culture", "Well-being", "Attraction & Onboarding"],
-    "emiratization": ["Attraction & Onboarding", "Learning & Growth", "Leadership & Strategy", "Culture"],
-    "gen z": ["Culture", "Well-being", "Learning & Growth", "Attraction & Onboarding"],
-    "return to work": ["Attraction & Onboarding", "Learning & Growth", "Well-being", "Culture"],
-    "wellness initiative": ["Well-being", "Culture"],
-    "flexible working": ["Well-being", "Culture", "Leadership & Strategy"],
-    "workspace design": ["Well-being", "Culture"],
-    "workplace for parents": ["Well-being", "Culture", "Retention & Exit"],
-    "diversity and inclusion": ["Culture", "Leadership & Strategy", "Attraction & Onboarding"],
-    "reward and recognition": ["Culture", "Retention & Exit", "Well-being"],
-    "talent acquisition": ["Attraction & Onboarding", "Culture"],
-    "employee induction": ["Attraction & Onboarding", "Culture", "Learning & Growth"],
-    "community impact": ["Culture", "Leadership & Strategy"],
-    "retention initiative": ["Retention & Exit", "Culture", "Well-being"],
-    "employee driven business change": ["Culture", "Leadership & Strategy", "Well-being"],
-    "ai in hr": ["Leadership & Strategy", "Culture", "Attraction & Onboarding"],
-    "technology in hr": ["Leadership & Strategy", "Culture", "Attraction & Onboarding"],
-    "technology to drive learning": ["Learning & Growth", "Leadership & Strategy"],
-    "hr team": EHA_LIFECYCLE_PILLARS,
-})
+    pillars = [str(p).strip() for p in (raw.get("lifecycle_pillars") or _DEFAULT_PILLARS) if str(p).strip()]
+    cats = raw.get("categories") or []
+    aliases = raw.get("aliases") or {}
+
+    EHA_LIFECYCLE_PILLARS.clear()
+    EHA_LIFECYCLE_PILLARS.extend(pillars)
+
+    EHA_CONFIRMED_CATEGORIES.clear()
+    mapping: dict[str, list[str]] = {}
+
+    for idx, cat in enumerate(cats, 1):
+        if not isinstance(cat, dict) or not cat.get("name"):
+            continue
+        c_pillars = [str(p).strip() for p in (cat.get("pillars") or pillars) if str(p).strip()]
+        entry = {
+            "id": int(cat.get("id", idx)),
+            "name": str(cat["name"]).strip(),
+            "pillars": c_pillars,
+            "desc": str(cat.get("desc") or "").strip(),
+        }
+        EHA_CONFIRMED_CATEGORIES.append(entry)
+        norm_name = _normalize_category_key(entry["name"])
+        mapping[norm_name] = c_pillars
+        clean_name = re.sub(r"\s*\(.*?\)", "", norm_name).strip()
+        mapping[clean_name] = c_pillars
+
+    for alias_key, alias_pillars in aliases.items():
+        norm_alias = _normalize_category_key(str(alias_key))
+        mapping[norm_alias] = [str(p).strip() for p in alias_pillars if str(p).strip()]
+
+    CATEGORY_PILLAR_MAPPING.clear()
+    CATEGORY_PILLAR_MAPPING.update(mapping)
+
+
+reload_category_config()
 
 
 def get_applicable_pillars(category: str | None) -> list[str]:
@@ -284,14 +142,11 @@ def get_applicable_pillars(category: str | None) -> list[str]:
     if not category:
         return list(EHA_LIFECYCLE_PILLARS)
     norm = _normalize_category_key(category)
-    # 1. Exact match in normalized dictionary
     if norm in CATEGORY_PILLAR_MAPPING:
         return list(CATEGORY_PILLAR_MAPPING[norm])
-    # 2. Substring match
     for cat_key, pillars in CATEGORY_PILLAR_MAPPING.items():
         if cat_key in norm or norm in cat_key:
             return list(pillars)
-    # 3. Fallback: evaluate all 6 pillars
     return list(EHA_LIFECYCLE_PILLARS)
 
 

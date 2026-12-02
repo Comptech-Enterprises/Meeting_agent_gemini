@@ -6,19 +6,31 @@
   const stepsEl = $("steps"), alertBox = $("alert");
   const progressContainer = $("progress-container"), progressBar = $("progress-bar");
   const progressLabel = $("progress-label"), progressPct = $("progress-pct");
-  const emptyEl = $("empty"), reportEl = $("report");
+  const emptyEl = $("empty"), reportEl = $("report"), segmentsReviewEl = $("segments-review");
   const historyPanel = $("history-panel"), historyList = $("history-list");
   const cancelBtn = $("cancel-btn");
   const clearReportBtn = $("clear-report-btn"), rClearBtn = $("r-clear-btn");
   const clearHistoryBtn = $("clear-history-btn");
+  const batchBarEl = $("r-batch-bar"), batchTabsEl = $("r-batch-tabs"), batchCountEl = $("r-batch-count");
+  const dlAllPdfsBtn = $("dl-all-pdfs");
 
   const ALLOWED = [".mp4", ".mov", ".webm", ".mkv", ".avi"];
   const HISTORY_KEY = "video_insights_history_v1";
-  const HISTORY_MAX = 5;
+  const HISTORY_MAX = 12;
+  const UNAVAILABLE_VALUES = new Set([
+    "", "not specified", "not mentioned", "not mentioned in the video",
+    "not mentioned in the video.", "not stated", "unknown", "n/a", "none",
+  ]);
+  const isAvailableDetail = (v) => !UNAVAILABLE_VALUES.has(String(v ?? "").trim().toLowerCase());
+
   let selectedFile = null, timer = null, current = null;
   let currentGenerationAbortCtrl = null;
   let activeXhr = null;
   let activeS3Context = null;
+  let activeSessionId = null;
+  let pendingSegments = [];
+  let batchReports = [];
+  let activeBatchIndex = 0;
 
   // Theme toggle (initial theme is set by the inline script in index.html)
   const themeBtn = $("theme-toggle");
@@ -133,8 +145,25 @@
   }
   if (cancelBtn) cancelBtn.addEventListener("click", cancelGeneration);
 
+  function discardActiveSession() {
+    if (!activeSessionId) return;
+    const sid = activeSessionId;
+    activeSessionId = null;
+    pendingSegments = [];
+    fetch("/discard-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sid }),
+    }).catch(() => {});
+  }
+
   function clearCurrentReport() {
+    discardActiveSession();
     current = null;
+    batchReports = [];
+    activeBatchIndex = 0;
+    if (batchBarEl) batchBarEl.hidden = true;
+    if (segmentsReviewEl) segmentsReviewEl.hidden = true;
     reportEl.hidden = true;
     emptyEl.hidden = false;
 
@@ -181,7 +210,7 @@
     const header = [
       `Company: ${r.company}`,
       `Source video: ${r.source_file}`,
-      `Date and time: ${fmtDateTime(r.generated_at)}`,
+      `Date and time: ${fmtDateTime(fmtDateTime ? r.generated_at : "")}`,
       `Report ID: ${r.report_id}`,
       "",
       "TRANSCRIPT",
@@ -195,6 +224,48 @@
   }
   $("dl-pdf").addEventListener("click", () => current && downloadPdf(current));
   $("dl-txt").addEventListener("click", () => current && downloadTranscript(current));
+  if (dlAllPdfsBtn) {
+    dlAllPdfsBtn.addEventListener("click", () => {
+      batchReports.forEach((rep, idx) => {
+        setTimeout(() => downloadPdf(rep), idx * 250);
+      });
+    });
+  }
+
+  function renderBatchBar() {
+    if (!batchBarEl || !batchTabsEl || !batchCountEl) return;
+    if (batchReports.length <= 1) {
+      batchBarEl.hidden = true;
+      batchTabsEl.innerHTML = "";
+      return;
+    }
+    batchBarEl.hidden = false;
+    batchCountEl.textContent = `${batchReports.length} independent company reports generated`;
+    batchTabsEl.innerHTML = batchReports.map((rep, idx) => {
+      const seg = rep.segment || {};
+      const ts = seg.start_time ? `${seg.start_time}${seg.end_time ? "–" + seg.end_time : ""}` : "";
+      const active = idx === activeBatchIndex;
+      return `
+        <button class="batch-tab" role="tab" type="button" data-idx="${idx}" aria-selected="${active ? "true" : "false"}">
+          <span>${idx + 1}. ${esc(rep.company)}</span>
+          ${ts ? `<span class="tab-ts">${esc(ts)}</span>` : ""}
+        </button>
+      `;
+    }).join("");
+  }
+
+  if (batchTabsEl) {
+    batchTabsEl.addEventListener("click", (e) => {
+      const tab = e.target.closest("button.batch-tab[data-idx]");
+      if (!tab) return;
+      const idx = Number(tab.dataset.idx);
+      if (!isNaN(idx) && batchReports[idx]) {
+        activeBatchIndex = idx;
+        renderBatchBar();
+        renderReport(batchReports[idx]);
+      }
+    });
+  }
 
   // Render a report
   function renderReport(r) {
@@ -203,18 +274,20 @@
     const ci = a.company_info || r.company_info || {};
 
     emptyEl.hidden = true;
+    if (segmentsReviewEl) segmentsReviewEl.hidden = true;
     reportEl.hidden = false;
 
-    const companyName = ci.company_name || r.company || a.company_name || "Employee Happiness Awards Report";
-    const awardCategory = ci.award_category || r.category || a.award_category || a.company_category || "Best Company to Work For";
+    const rawCompany = ci.company_name || r.company || a.company_name || "";
+    const companyName = isAvailableDetail(rawCompany) ? rawCompany : "Employee Happiness Awards Report";
+    const awardCategory = ci.award_category || r.category || a.award_category || a.company_category || "";
     const edition = ci.awards_edition || "Employee Happiness Awards UAE 2026";
-    const industry = ci.industry || "Not specified";
-    const headcount = ci.employee_headcount || "Not specified";
-    const established = ci.year_of_establishment || "Not specified";
-    const presenter = ci.presenter_name_and_designation || "Not specified";
+    const industry = ci.industry || "";
+    const headcount = ci.employee_headcount || "";
+    const established = ci.year_of_establishment || "";
+    const presenter = ci.presenter_name_and_designation || "";
 
     $("r-company").textContent = companyName;
-    $("r-sub").textContent = awardCategory;
+    $("r-sub").textContent = isAvailableDetail(awardCategory) ? awardCategory : edition;
     $("r-id").textContent = r.report_id || "";
 
     const multiNoticeEl = $("r-multi-notice");
@@ -235,9 +308,9 @@
       createdEl.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>Created: ${esc(createdStr)}</span>`;
     }
 
-    // Company details block (unnumbered, 7 fields)
-    const tiles = [
-      ["Company Name", companyName],
+    // Company details block (unnumbered; omit unavailable optional fields)
+    const candidateTiles = [
+      ["Company Name", rawCompany],
       ["Award Category", awardCategory],
       ["Awards Edition", edition],
       ["Industry", industry],
@@ -245,6 +318,7 @@
       ["Year Established", established],
       ["Presenter", presenter],
     ];
+    const tiles = candidateTiles.filter(([, v]) => isAvailableDetail(v));
     $("r-tiles").innerHTML = tiles.map(([k, v]) =>
       `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("");
 
@@ -438,7 +512,13 @@
     }
     const h = loadHistory().find((x) => x.report_id === id);
     if (!h) return;
-    if (b.dataset.act === "view") { renderReport(h); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    if (b.dataset.act === "view") {
+      batchReports = [];
+      activeBatchIndex = 0;
+      renderBatchBar();
+      renderReport(h);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
     if (b.dataset.act === "pdf") downloadPdf(h);
     if (b.dataset.act === "txt") downloadTranscript(h);
   });
@@ -907,10 +987,317 @@
     });
   }
 
+  // Multi-presentation detection & batch execution
+  const segListEl = $("seg-list"), segHeadingEl = $("seg-heading"), segSubEl = $("seg-sub");
+  const segDurationEl = $("seg-duration"), segNotesEl = $("seg-notes");
+  const segAddBtn = $("seg-add-btn"), segConfirmBtn = $("seg-confirm-btn"), segCancelBtn = $("seg-cancel-btn");
+  const segConfirmLabel = $("seg-confirm-label"), categoryDatalist = $("eha-category-list");
+
+  function syncConfirmButton() {
+    if (!segConfirmBtn || !segConfirmLabel) return;
+    const selectedCount = pendingSegments.filter((s) => s.include !== false).length;
+    segConfirmBtn.disabled = selectedCount === 0;
+    segConfirmLabel.textContent = selectedCount === 1
+      ? "Generate 1 selected report"
+      : `Generate ${selectedCount} selected reports`;
+  }
+
+  function renderSegmentCards() {
+    if (!segListEl) return;
+    segListEl.innerHTML = pendingSegments.map((s, idx) => {
+      const confPct = Math.round((Number(s.confidence ?? 0.9) || 0.9) * 100);
+      const isLow = confPct < 80 || !s.end_time;
+      const confLabel = isLow ? `${confPct}% · Verify bounds` : `${confPct}% match`;
+      return `
+        <div class="seg-card ${s.include === false ? "excluded" : ""}" data-seg-idx="${idx}">
+          <div class="seg-card-top">
+            <label class="seg-check-label">
+              <input type="checkbox" data-field="include" ${s.include !== false ? "checked" : ""} />
+              <span>Presentation ${idx + 1}</span>
+            </label>
+            <div class="seg-badges">
+              <span class="seg-pill ${isLow ? "low" : "high"}">${esc(confLabel)}</span>
+              ${s.includes_qa ? `<span class="seg-pill">Includes Q&amp;A</span>` : ""}
+            </div>
+          </div>
+          <div class="seg-grid">
+            <div class="seg-field">
+              <label>Company Name</label>
+              <input type="text" data-field="company_name" value="${esc(s.company_name || "")}" placeholder="e.g. Adirondack Studios Middle East" />
+            </div>
+            <div class="seg-field">
+              <label>Award Category</label>
+              <input type="text" data-field="award_category" list="eha-category-list" value="${esc(isAvailableDetail(s.award_category) ? s.award_category : "")}" placeholder="Optional or select official category" />
+            </div>
+            <div class="seg-field">
+              <label>Presenter &amp; Designation</label>
+              <input type="text" data-field="presenter_name_and_designation" value="${esc(isAvailableDetail(s.presenter_name_and_designation) ? s.presenter_name_and_designation : "")}" placeholder="e.g. Michaelirst, Regional Director" />
+            </div>
+            <div class="seg-time-row">
+              <div class="seg-field">
+                <label>Start (MM:SS)</label>
+                <input type="text" class="mono" data-field="start_time" value="${esc(s.start_time || "00:00")}" placeholder="00:00" />
+              </div>
+              <div class="seg-field">
+                <label>End (MM:SS)</label>
+                <input type="text" class="mono" data-field="end_time" value="${esc(s.end_time || "")}" placeholder="30:22" />
+              </div>
+            </div>
+          </div>
+          ${s.notes ? `<div class="seg-card-note">${esc(s.notes)}</div>` : ""}
+        </div>
+      `;
+    }).join("");
+    syncConfirmButton();
+  }
+
+  if (segListEl) {
+    segListEl.addEventListener("input", (e) => {
+      const card = e.target.closest(".seg-card[data-seg-idx]");
+      if (!card) return;
+      const idx = Number(card.dataset.segIdx);
+      const seg = pendingSegments[idx];
+      if (!seg) return;
+      const field = e.target.dataset.field;
+      if (!field) return;
+      if (field === "include") {
+        seg.include = e.target.checked;
+        card.classList.toggle("excluded", !seg.include);
+        syncConfirmButton();
+      } else {
+        seg[field] = e.target.value;
+        seg.user_edited = true;
+      }
+    });
+  }
+
+  if (segAddBtn) {
+    segAddBtn.addEventListener("click", () => {
+      const lastEnd = pendingSegments.length ? (pendingSegments[pendingSegments.length - 1].end_time || "00:00") : "00:00";
+      pendingSegments.push({
+        include: true,
+        company_name: "",
+        award_category: "",
+        presenter_name_and_designation: "",
+        start_time: lastEnd,
+        end_time: "",
+        includes_qa: true,
+        confidence: 1.0,
+        user_edited: true,
+        notes: "Manually added segment",
+      });
+      renderSegmentCards();
+    });
+  }
+
+  if (segCancelBtn) {
+    segCancelBtn.addEventListener("click", () => {
+      clearCurrentReport();
+    });
+  }
+
+  function showSegmentsReview(detectData) {
+    activeSessionId = detectData.session_id;
+    const rawList = Array.isArray(detectData.presentations) ? detectData.presentations : [];
+    pendingSegments = rawList.length > 0
+      ? rawList.map((p) => ({ ...p, include: true, user_edited: false }))
+      : [{
+          include: true,
+          company_name: "",
+          award_category: "",
+          presenter_name_and_designation: "",
+          start_time: "00:00",
+          end_time: detectData.total_duration || "",
+          includes_qa: true,
+          confidence: 0.5,
+          user_edited: true,
+          notes: "Could not auto-confirm presentation boundaries; please enter details below.",
+        }];
+
+    if (categoryDatalist && Array.isArray(detectData.categories)) {
+      categoryDatalist.innerHTML = detectData.categories.map((c) => `<option value="${esc(c)}"></option>`).join("");
+    }
+
+    if (segHeadingEl) {
+      segHeadingEl.textContent = rawList.length > 1
+        ? `${rawList.length} presentations detected`
+        : "Verify presentation details";
+    }
+    if (segSubEl) {
+      segSubEl.textContent = rawList.length > 1
+        ? `Uncut recording (${detectData.source_file || "video"}) contains multiple organisations. Review boundaries below to generate separate reports.`
+        : "Confidence was below automatic threshold. Confirm company details and start/end times before generating the report.";
+    }
+    if (segDurationEl) {
+      if (detectData.total_duration) {
+        segDurationEl.hidden = false;
+        segDurationEl.textContent = `Duration ${detectData.total_duration}`;
+      } else {
+        segDurationEl.hidden = true;
+      }
+    }
+    if (segNotesEl) {
+      if (detectData.notes) {
+        segNotesEl.hidden = false;
+        segNotesEl.textContent = detectData.notes;
+      } else {
+        segNotesEl.hidden = true;
+      }
+    }
+
+    emptyEl.hidden = true;
+    reportEl.hidden = true;
+    if (segmentsReviewEl) segmentsReviewEl.hidden = false;
+    renderSegmentCards();
+  }
+
+  function uploadAndDetectLocal(file, signal) {
+    if (signal?.aborted) return Promise.reject(new DOMException("Upload aborted.", "AbortError"));
+    const data = new FormData();
+    data.append("file", file);
+
+    const xhr = new XMLHttpRequest();
+    activeXhr = xhr;
+    const onAbort = () => { try { xhr.abort(); } catch {} };
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+    const cleanup = () => {
+      if (activeXhr === xhr) activeXhr = null;
+      if (signal) signal.removeEventListener("abort", onAbort);
+    };
+
+    return new Promise((resolve, reject) => {
+      xhr.upload.addEventListener("progress", (ev) => {
+        if (ev.lengthComputable) {
+          const uploadPct = (ev.loaded / ev.total) * 28;
+          setProgress(uploadPct, `Uploading video (${fmtSize(ev.loaded)} / ${fmtSize(ev.total)})...`);
+        }
+      });
+      xhr.upload.addEventListener("load", () => {
+        setStep(1);
+        setProgress(30, "Scanning recording for company presentations...");
+        let currentPct = 30;
+        timer = setInterval(() => {
+          if (currentPct < 48) {
+            currentPct += 1.2;
+            setProgress(currentPct, "Detecting presentation boundaries and Q&A windows...");
+          }
+        }, 1000);
+      });
+      xhr.addEventListener("load", () => {
+        cleanup();
+        clearInterval(timer);
+        try {
+          const body = JSON.parse(xhr.responseText || "{}");
+          if (xhr.status >= 200 && xhr.status < 300 && body.status === "success") {
+            resolve(body);
+          } else {
+            reject(new Error(body.detail || `Server error (HTTP ${xhr.status}).`));
+          }
+        } catch {
+          reject(new Error(`Server error (HTTP ${xhr.status}).`));
+        }
+      });
+      xhr.addEventListener("error", () => {
+        cleanup();
+        clearInterval(timer);
+        reject(new Error("Could not reach the server. Please make sure it is running."));
+      });
+      xhr.addEventListener("abort", () => {
+        cleanup();
+        clearInterval(timer);
+        reject(new DOMException("Upload aborted.", "AbortError"));
+      });
+      xhr.open("POST", "/detect-presentations");
+      xhr.send(data);
+    });
+  }
+
+  async function executeBatchGeneration(sessionId, segments, signal) {
+    const selected = segments.filter((s) => s.include !== false);
+    if (!selected.length) throw new Error("Select at least one presentation.");
+
+    setStep(1);
+    let currentPct = 50;
+    setProgress(currentPct, `Generating ${selected.length} independent report${selected.length > 1 ? "s" : ""}...`);
+    timer = setInterval(() => {
+      if (currentPct < 82) {
+        currentPct += 1.0;
+        setProgress(currentPct, `Analysing ${selected.length} presentation${selected.length > 1 ? "s" : ""} independently...`);
+      } else if (currentPct < 95) {
+        currentPct += 0.4;
+        setStep(2);
+        setProgress(currentPct, "Verifying figures and building PDF report(s)...");
+      }
+    }, 1200);
+
+    const res = await fetch("/generate-batch-reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        session_id: sessionId,
+        segments: selected.map((s) => ({
+          include: true,
+          company_name: String(s.company_name || "").trim(),
+          presenter_name_and_designation: String(s.presenter_name_and_designation || "").trim(),
+          award_category: String(s.award_category || "").trim(),
+          start_time: String(s.start_time || "00:00").trim(),
+          end_time: String(s.end_time || "").trim(),
+          user_edited: Boolean(s.user_edited),
+        })),
+      }),
+      signal,
+    });
+    clearInterval(timer);
+    const body = await parseResponsePayload(res, "Batch generation failed");
+    if (!res.ok || body.status !== "success" || !Array.isArray(body.reports) || !body.reports.length) {
+      throw new Error(getErrorMessage(res, body, "Batch report generation failed."));
+    }
+
+    activeSessionId = null;
+    pendingSegments = [];
+    setProgress(100, "Done!");
+    setStep(3);
+
+    batchReports = body.reports;
+    activeBatchIndex = 0;
+    // Save in reverse so presentation #1 sits at the top of Recent reports
+    [...batchReports].reverse().forEach((rep) => saveHistory(rep));
+    renderBatchBar();
+    renderReport(batchReports[0]);
+  }
+
+  if (segConfirmBtn) {
+    segConfirmBtn.addEventListener("click", async () => {
+      if (!activeSessionId) return;
+      alertBox.hidden = true;
+      segConfirmBtn.classList.add("loading");
+      segConfirmBtn.disabled = true;
+      setLoading(true);
+
+      currentGenerationAbortCtrl = new AbortController();
+      try {
+        await executeBatchGeneration(activeSessionId, pendingSegments, currentGenerationAbortCtrl.signal);
+      } catch (err) {
+        if (err.name === "AbortError" || String(err.message).toLowerCase().includes("abort")) {
+          showAlert("info", "Document generation was cancelled.");
+        } else {
+          showAlert("error", err.message || "An error occurred during batch generation.");
+        }
+      } finally {
+        segConfirmBtn.classList.remove("loading");
+        currentGenerationAbortCtrl = null;
+        clearInterval(timer);
+        setLoading(false);
+        syncConfirmButton();
+      }
+    });
+  }
+
   // Submit
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!selectedFile) return;
+    discardActiveSession();
     alertBox.hidden = true;
     setLoading(true);
 
@@ -946,16 +1333,34 @@
 
       const focusInput = $("focus-input");
       const focusHint = focusInput ? focusInput.value.trim() : "";
+      const multiDetectToggle = $("multi-detect-toggle");
+      const useMultiDetect = Boolean(multiDetectToggle && multiDetectToggle.checked && !focusHint);
 
       const cfg = await checkAppConfig();
-      let body;
-      if (cfg && cfg.s3_enabled) {
-        body = await uploadToS3AndAnalyze(fileToUpload, signal, focusHint);
+      if (useMultiDetect && !(cfg && cfg.s3_enabled)) {
+        const detectBody = await uploadAndDetectLocal(fileToUpload, signal);
+        if (!detectBody.needs_manual_review && Array.isArray(detectBody.presentations) && detectBody.presentations.length === 1) {
+          await executeBatchGeneration(
+            detectBody.session_id,
+            [{ ...detectBody.presentations[0], include: true, user_edited: false }],
+            signal,
+          );
+        } else {
+          showSegmentsReview(detectBody);
+        }
       } else {
-        body = await uploadFallbackLocal(fileToUpload, signal, focusHint);
+        let body;
+        if (cfg && cfg.s3_enabled) {
+          body = await uploadToS3AndAnalyze(fileToUpload, signal, focusHint);
+        } else {
+          body = await uploadFallbackLocal(fileToUpload, signal, focusHint);
+        }
+        batchReports = [];
+        activeBatchIndex = 0;
+        renderBatchBar();
+        renderReport(body);
+        saveHistory(body);
       }
-      renderReport(body);
-      saveHistory(body);
     } catch (err) {
       if (err.name === "AbortError" || String(err.message).toLowerCase().includes("abort")) {
         showAlert("info", "Document generation was cancelled.");

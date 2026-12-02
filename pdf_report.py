@@ -39,6 +39,17 @@ _LATIN1_MAP = str.maketrans({
 })
 
 
+_UNAVAILABLE_DETAIL_VALUES = {
+    "", "not specified", "not mentioned", "not mentioned in the video",
+    "not mentioned in the video.", "not stated", "unknown", "n/a", "none",
+}
+
+
+def is_available_detail(value: Any) -> bool:
+    """Return True when a Company Information field contains a real value rather than an unavailable placeholder."""
+    return str(value or "").strip().lower() not in _UNAVAILABLE_DETAIL_VALUES
+
+
 def clean_company(name: str) -> str:
     """Strip an 'Implied:' prefix and fall back to a generic title."""
     name = re.sub(r"^\s*implied\s*:\s*", "", name or "", flags=re.IGNORECASE).strip()
@@ -479,17 +490,25 @@ def build_pdf(analysis: dict, source_name: str, report_id: str, generated_at: da
     # Title block
     _title_block(pdf, company)
 
-    # Company Information (introductory block, not numbered)
-    details = [
-        ("Company Name", company),
-        ("Award Category", category),
-        ("Awards Edition", edition),
-        ("Industry", industry),
-        ("Employee Headcount", headcount),
-        ("Year Established", established),
-        ("Presenter & Designation", presenter),
-    ]
-    _details_block(pdf, details)
+    # Company Information (introductory block, not numbered; omit unavailable details)
+    raw_company = comp_info.get("company_name") or analysis.get("company_name", "")
+    details: list[tuple[str, str]] = []
+    if is_available_detail(raw_company):
+        details.append(("Company Name", company))
+    if is_available_detail(category):
+        details.append(("Award Category", category))
+    if is_available_detail(edition):
+        details.append(("Awards Edition", edition))
+    if is_available_detail(industry):
+        details.append(("Industry", industry))
+    if is_available_detail(headcount):
+        details.append(("Employee Headcount", headcount))
+    if is_available_detail(established):
+        details.append(("Year Established", established))
+    if is_available_detail(presenter):
+        details.append(("Presenter & Designation", presenter))
+    if details:
+        _details_block(pdf, details)
 
     # 1. Executive Overview
     overview = analysis.get("executive_overview") or analysis.get("summary") or ""
