@@ -167,18 +167,19 @@
     reportEl.hidden = true;
     emptyEl.hidden = false;
 
-    // Reset file input & dropzone back to normal
-    selectedFile = null;
-    input.value = "";
-    chip.hidden = true;
-    dropzone.hidden = false;
-    btn.disabled = true;
+    // Only reset upload/progress controls when no generation is actively running
+    if (!currentGenerationAbortCtrl) {
+      selectedFile = null;
+      input.value = "";
+      chip.hidden = true;
+      dropzone.hidden = false;
+      btn.disabled = true;
 
-    // Reset progress & alerts
-    stepsEl.hidden = true;
-    progressContainer.hidden = true;
-    alertBox.hidden = true;
-    if (cancelBtn) cancelBtn.hidden = true;
+      stepsEl.hidden = true;
+      progressContainer.hidden = true;
+      alertBox.hidden = true;
+      if (cancelBtn) cancelBtn.hidden = true;
+    }
 
     // Reset email box
     resetEmailBox();
