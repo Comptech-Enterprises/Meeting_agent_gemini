@@ -32,7 +32,6 @@ def _bodies(company: str, report_id: str, source_name: str) -> tuple[str, str]:
     text = (
         "Hello,\n\n"
         f"Here is the Employee Happiness Awards Insights & Analysis Report for {company}.\n\n"
-        f"Report ID: {report_id}\n"
         f"Source: {source_name or 'Presentation recording'}\n\n"
         "The complete report is attached as a PDF.\n"
     )
@@ -41,8 +40,7 @@ def _bodies(company: str, report_id: str, source_name: str) -> tuple[str, str]:
         "<div style=\"font-family:Arial,sans-serif;color:#1e293b;line-height:1.6\">"
         "<p>Hello,</p>"
         f"<p>Here is the Employee Happiness Awards Insights & Analysis Report for <strong>{h(company)}</strong>.</p>"
-        f"<p style=\"color:#64748b;font-size:13px\">Report ID: {h(report_id)}<br>"
-        f"Source: {h(source_name or 'Presentation recording')}</p>"
+        f"<p style=\"color:#64748b;font-size:13px\">Source: {h(source_name or 'Presentation recording')}</p>"
         "<p style=\"color:#64748b;font-size:13px\">The complete report is attached as a PDF.</p></div>"
     )
     return text, page

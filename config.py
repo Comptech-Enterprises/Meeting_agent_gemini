@@ -137,6 +137,56 @@ def reload_category_config(path: Path | str | None = None) -> None:
 reload_category_config()
 
 
+def resolve_official_category(category: str | None, min_token_overlap: float = 0.5) -> str:
+    """Snap free-text award category to the closest official EHA category name.
+
+    The model occasionally lifts a category-shaped phrase from an org's own motto or
+    tagline (e.g. "Rise to Success Award" from "The Rise to Success: Not just rising
+    myself..."), which is not a real EHA category. Per the client's accuracy rule
+    (omit rather than invent), anything that cannot be confidently matched to an
+    official category name or a known alias is reported as "Not mentioned" instead
+    of being printed verbatim in the client-facing PDF.
+    """
+    if not category:
+        return "Not mentioned"
+    norm = _normalize_category_key(category)
+    if norm in ("not mentioned", "not specified", "n a", "none", ""):
+        return "Not mentioned"
+
+    def _clean_cat_name(name: str) -> str:
+        return re.sub(r"\s*\(.*?\)", "", _normalize_category_key(name)).strip()
+
+    # 1. Exact / long-substring match against official category names (canonical display name).
+    for cat in EHA_CONFIRMED_CATEGORIES:
+        cat_norm = _clean_cat_name(cat["name"])
+        if norm == cat_norm or cat_norm in norm or (len(norm) >= 12 and norm in cat_norm):
+            return cat["name"]
+
+    # 2. Known alias match — exact match or full alias phrase contained in normalized input.
+    if norm in CATEGORY_PILLAR_MAPPING:
+        return category.strip()
+    for alias_key in CATEGORY_PILLAR_MAPPING:
+        if len(alias_key) >= 6 and alias_key in norm:
+            return category.strip()
+
+    # 3. Fuzzy token-overlap fallback against official category names only.
+    best_name: str | None = None
+    best_score = 0.0
+    norm_tokens = set(norm.split())
+    for cat in EHA_CONFIRMED_CATEGORIES:
+        cat_tokens = set(_clean_cat_name(cat["name"]).split())
+        if not norm_tokens or not cat_tokens:
+            continue
+        overlap = len(norm_tokens & cat_tokens) / len(norm_tokens | cat_tokens)
+        if overlap > best_score:
+            best_score = overlap
+            best_name = cat["name"]
+    if best_name and best_score >= min_token_overlap:
+        return best_name
+
+    return "Not mentioned"
+
+
 def get_applicable_pillars(category: str | None) -> list[str]:
     """Resolve applicable pillars based on category string, defaulting to all six pillars."""
     if not category:

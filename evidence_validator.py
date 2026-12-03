@@ -13,8 +13,22 @@ from typing import Any
 VALID_SOURCE_TYPES = {"presentation", "qa", "presentation_or_qa", "analysis", "recommendation"}
 VALID_STATUSES = {"supported", "unverified", "contradicted"}
 
-_NUM_TOKEN_RE = re.compile(r"\d+(?:\.\d+)?%?")
-_ADDED_MODIFIER_RE = re.compile(r"\b(?:over|more\s+than|exceeding)\s+(\d+(?:\.\d+)?%?)", re.IGNORECASE)
+_NUM_TOKEN_RE = re.compile(r"\d+(?:\.\d+)?[kKmM]?%?")
+_WORD_NUMS = {
+    "zero": "0", "no": "0", "none": "0", "one": "1", "two": "2", "three": "3",
+    "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
+    "ten": "10", "eleven": "11", "twelve": "12", "thirteen": "13", "fourteen": "14",
+    "fifteen": "15", "sixteen": "16", "seventeen": "17", "eighteen": "18",
+    "nineteen": "19", "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50",
+    "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90", "hundred": "100",
+}
+_WORD_NUM_RE = re.compile(r"\b(" + "|".join(_WORD_NUMS) + r")\b", re.IGNORECASE)
+# Long precise absolute counts (e.g. "5,172,293", "133000") are the figures most prone to
+# model-side fabrication/drift across runs (observed: HR Minds LinkedIn impressions differed
+# 5,007,834 vs 5,172,293 between two generations of the same recording). Percentages and small
+# counts are excluded deliberately — this only targets high-precision absolute figures.
+_LONG_NUM_RE = re.compile(r"\b(?:\d{2,3}(?:,\d{3})+|\d{1,3}(?:,\d{3}){2,}|\d{5,})\b")
+_ADDED_MODIFIER_RE = re.compile(r"(?:\b(?:over|more\s+than|exceeding)\s+|>)(\d+(?:\.\d+)?%?)", re.IGNORECASE)
 _UNVERIFIED_DURATION_RE = re.compile(
     r"\b(?:over|for|across)\s+(?:two|three|four|five|\d+)\s+consecutive\s+(?:years|months|quarters)\b",
     re.IGNORECASE,
@@ -63,8 +77,20 @@ def normalize_evidence_records(raw_records: Any) -> list[dict[str, Any]]:
 
 
 def _norm_num(tok: str) -> str:
-    """Normalize numeric token for matching (e.g. '60.0%' -> '60', '1,000' -> '1000')."""
+    """Normalize numeric token for matching (e.g. '60.0%' -> '60', '1,000' -> '1000', '130K' -> '130000')."""
     s = tok.replace(",", "").rstrip("%")
+    mult = 1
+    if s.lower().endswith("k"):
+        mult = 1000
+        s = s[:-1]
+    elif s.lower().endswith("m"):
+        mult = 1_000_000
+        s = s[:-1]
+    if mult > 1:
+        try:
+            return str(int(round(float(s) * mult)))
+        except ValueError:
+            pass
     if "." in s:
         s = s.rstrip("0").rstrip(".")
     return s
@@ -72,7 +98,37 @@ def _norm_num(tok: str) -> str:
 
 def _extract_norm_nums(text: str) -> set[str]:
     cleaned = (text or "").replace(",", "")
-    return {_norm_num(m.group(0)) for m in _NUM_TOKEN_RE.finditer(cleaned) if _norm_num(m.group(0))}
+    nums: set[str] = set()
+    for m in _NUM_TOKEN_RE.finditer(cleaned):
+        raw = m.group(0)
+        n = _norm_num(raw)
+        if n:
+            nums.add(n)
+        # Also keep base prefix for K/M tokens (e.g. '130K' -> '130' and '130000')
+        if raw.lower().rstrip("%").endswith(("k", "m")):
+            base = raw.lower().rstrip("%")[:-1]
+            if base:
+                nums.add(_norm_num(base))
+    for wm in _WORD_NUM_RE.finditer(cleaned):
+        nums.add(_WORD_NUMS[wm.group(1).lower()])
+    return nums
+
+
+def _soften_unverifiable_long_numbers(text: str, corpus_nums: set[str]) -> tuple[str, bool]:
+    """Replace long precise numbers not found verbatim in the evidence corpus with a safe,
+    non-fabricated phrase. Returns (possibly-edited text, whether anything was changed)."""
+    changed = False
+
+    def _sub(m: re.Match) -> str:
+        nonlocal changed
+        norm = _norm_num(m.group(0))
+        if norm and norm not in corpus_nums:
+            changed = True
+            return "the reported figure"
+        return m.group(0)
+
+    new_text = _LONG_NUM_RE.sub(_sub, text or "")
+    return new_text, changed
 
 
 def _metric_base_key(name: str) -> str:
@@ -196,6 +252,26 @@ def validate_and_filter_evidence(analysis: dict[str, Any], min_confidence: float
             num_str = mod_match.group(1)
             if has_grounding_corpus and not re.search(rf"\b(?:over|more\s+than|exceeding|\+)\s*{re.escape(num_str)}", evidence_corpus, re.IGNORECASE):
                 warnings.append(f"Unsupported modifier ('{mod_match.group(0)}') on '{m_name}' — not present in source evidence.")
+
+        # Grounding gate: soften long precise absolute figures not found verbatim anywhere in
+        # the transcript/evidence corpus, instead of printing a number that may have drifted or
+        # been fabricated (client priority: omit/soften rather than risk an inaccurate figure).
+        if has_grounding_corpus and corpus_nums:
+            new_ach, ach_softened = _soften_unverifiable_long_numbers(ach_val, corpus_nums)
+            new_ctx, ctx_softened = _soften_unverifiable_long_numbers(ctx_val, corpus_nums)
+            new_base = base_val
+            base_softened = False
+            if base_val.lower() not in ("not stated", "not specified", "n/a", "none", ""):
+                new_base, base_softened = _soften_unverifiable_long_numbers(base_val, corpus_nums)
+            if ach_softened or ctx_softened or base_softened:
+                ach_val, ctx_val, base_val = new_ach, new_ctx, new_base
+                caveat = "(precise figure as reported by the organisation; not confirmed verbatim against the transcript)"
+                if caveat not in ctx_val:
+                    ctx_val = f"{ctx_val} {caveat}".strip()
+                row["achieved_result"] = ach_val
+                row["context_and_significance"] = ctx_val
+                row["baseline_or_previous"] = base_val
+                warnings.append(f"Softened unverifiable precise figure in '{m_name}' (exact digits not found in transcript/evidence).")
 
         kept_outcomes.append(row)
 

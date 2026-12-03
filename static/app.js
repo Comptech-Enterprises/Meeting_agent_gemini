@@ -212,7 +212,6 @@
       `Company: ${r.company}`,
       `Source video: ${r.source_file}`,
       `Date and time: ${fmtDateTime(fmtDateTime ? r.generated_at : "")}`,
-      `Report ID: ${r.report_id}`,
       "",
       "TRANSCRIPT",
       "----------",
@@ -289,7 +288,6 @@
 
     $("r-company").textContent = companyName;
     $("r-sub").textContent = isAvailableDetail(awardCategory) ? awardCategory : edition;
-    $("r-id").textContent = r.report_id || "";
 
     const multiNoticeEl = $("r-multi-notice");
     const multiDetected = (r.multiple_presentations_detected || a.multiple_presentations_detected || "").trim();
@@ -316,8 +314,8 @@
       ["Awards Edition", edition],
       ["Industry", industry],
       ["Employee Headcount", headcount],
-      ["Year Established", established],
-      ["Presenter", presenter],
+      ["Year of Establishment", established],
+      ["Presenter Name & Designation", presenter],
     ];
     const tiles = candidateTiles.filter(([, v]) => isAvailableDetail(v));
     $("r-tiles").innerHTML = tiles.map(([k, v]) =>
@@ -493,7 +491,7 @@
       <li data-id="${esc(h.report_id)}">
         <div class="h-main">
           <div class="h-title">${esc(h.company)}</div>
-          <div class="h-meta">${esc(h.category || "Wellbeing Report")}  |  ${esc(h.report_id)}${h.generated_at ? `  |  ${esc(fmtDateTime(h.generated_at))}` : ""}</div>
+          <div class="h-meta">${esc(h.category || "EHA Report")}${h.generated_at ? `  |  ${esc(fmtDateTime(h.generated_at))}` : ""}</div>
         </div>
         <div class="h-actions">
           <button class="btn btn-secondary btn-sm" data-act="view" type="button">View</button>
@@ -1301,30 +1299,7 @@
     const { signal } = currentGenerationAbortCtrl;
 
     try {
-      let fileToUpload = selectedFile;
-      const compressToggle = $("compress-toggle");
-      if (compressToggle && compressToggle.checked && selectedFile.size > 20 * 1024 * 1024) {
-        setProgress(3, "Optimizing video resolution to 360p...");
-        const compAbort = new AbortController();
-        const onSignalAbort = () => compAbort.abort();
-        signal.addEventListener("abort", onSignalAbort, { once: true });
-        try {
-          const compTask = compressVideoTo360p(selectedFile, (pct) => {
-            setProgress(3 + (pct * 0.12), `Optimizing video to 360p (${Math.round(pct)}%)...`);
-          }, compAbort.signal);
-          const timeoutTask = new Promise((res) => setTimeout(() => {
-            compAbort.abort();
-            res(selectedFile);
-          }, 15000));
-          fileToUpload = await Promise.race([compTask, timeoutTask]);
-        } catch {
-          compAbort.abort();
-          fileToUpload = selectedFile;
-        } finally {
-          signal.removeEventListener("abort", onSignalAbort);
-        }
-      }
-
+      const fileToUpload = selectedFile;
       if (signal.aborted) throw new DOMException("Aborted", "AbortError");
 
       const focusInput = $("focus-input");

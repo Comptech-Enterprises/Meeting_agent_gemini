@@ -84,7 +84,7 @@ class EHAReportAnalysis(BaseModel):
     pillars_analysis: list[PillarAnalysisItem] = Field(default_factory=list, description="Pillar-by-pillar analysis of initiatives and practices")
     key_findings_and_impact: KeyFindingsAndImpact = Field(default_factory=KeyFindingsAndImpact)
     feedback_and_next_steps: FeedbackAndNextSteps = Field(default_factory=FeedbackAndNextSteps)
-    conclusion: str = Field(description="Balanced summary of strengths, demonstrated outcomes and opportunities for continued improvement, in plain language")
+    conclusion: str = Field(description="Short paragraph that leads with the organisation's specific strengths and demonstrated achievements, with an optional closing concrete takeaway; not a next-steps recap")
     evidence_records: list[EvidenceRecord] = Field(default_factory=list, description="Internal structured evidence records backing key metrics and factual claims")
     transcript: str = Field(default="", description="Full verbatim transcript with speaker labels")
 
@@ -149,6 +149,8 @@ def _format_category_pillar_guidance() -> str:
     for cat in config.EHA_CONFIRMED_CATEGORIES:
         pillars_str = ", ".join(cat["pillars"])
         lines.append(f"{cat['id']}. {cat['name']} -> Suggested Pillars: {pillars_str}")
+    lines.append("26. Best Use of Social Media for Hiring -> Suggested Pillars: Attraction & Onboarding")
+    lines.append("27. Best Use of Technology to Engage Employees -> Suggested Pillars: Culture")
     return "\n".join(lines)
 
 
@@ -273,7 +275,8 @@ def normalize_analysis(data: dict) -> dict:
         raw_comp = {}
 
     company_name = _clean(raw_comp.get("company_name") or data.get("company_name"), "Not mentioned")
-    award_category = _clean(raw_comp.get("award_category") or data.get("company_category"), "Not mentioned")
+    award_category_raw = _clean(raw_comp.get("award_category") or data.get("company_category"), "Not mentioned")
+    award_category = config.resolve_official_category(award_category_raw)
     awards_edition = _clean(raw_comp.get("awards_edition"), config.DEFAULT_AWARDS_EDITION)
     industry = _clean(raw_comp.get("industry"), "Not specified")
     employee_headcount = _clean(raw_comp.get("employee_headcount"), "Not specified")
@@ -437,7 +440,14 @@ _UPBEAT_CLOSER_RE = re.compile(
 )
 _OBS_PARTICIPLE_RE = re.compile(r",\s+[a-z]+ing\b")
 _NEW_PROG_RE = re.compile(
-    r"\b(?:academy|launch\s+a\s+new|introduce\s+a\s+new|create\s+a\s+new|establish\s+a\s+new)\b",
+    r"\b(?:launch\s+a\s+new|introduce\s+a\s+new|create\s+a\s+new|establish\s+a\s+new|new\s+artisan\s+academy)\b",
+    re.IGNORECASE,
+)
+# Contentless filler stubs some drafts use to force sentence-length variety (client flagged
+# this as unnatural/AI-sounding); these carry no fact and should be deleted, not translated.
+_FILLER_STUB_RE = re.compile(
+    r"(?:^|(?<=[.!?]\s))(?:Routine matters here|Pay data remains scarce|Coaching costs nothing|"
+    r"Attendance costs nothing|Real submissions replace guesswork|Outside bodies took note)\.",
     re.IGNORECASE,
 )
 
@@ -513,6 +523,10 @@ def quality_check(analysis: dict) -> list[str]:
     if closer_hit:
         warnings.append(f"Generic upbeat closer in conclusion: '{closer_hit.group(0)}'")
 
+    stub_hits = [m.group(0).rstrip(".") for m in _FILLER_STUB_RE.finditer(full_text)]
+    if stub_hits:
+        warnings.append(f"Contentless filler stub sentence(s) found: {', '.join(sorted(set(stub_hits)))}")
+
     transcript = str(analysis.get("transcript") or "")
     if (
         re.search(r"\brevenue\b", full_text, re.IGNORECASE)
@@ -552,13 +566,13 @@ STRICT FACT LOCK:
 
 HUMAN VOICE, READABILITY & ANTI-SLOP RULES:
 1. Lower reading level to Grade 11–12 (plain, direct words): replace multi-syllable corporate noun-stacks ("organisational rebuilding", "developmental priorities", "operational adjustments", "established a strategic mandate", "question-and-answer segment", "immersive recruitment model") with everyday workplace English ("rebuilding the team", "training plans", "day-to-day changes", "set a target", "Q&A", "full-day trial").
-2. High sentence burstiness (`std/mean >= 0.55` — CRITICAL): do NOT write strings of medium 12–18 word sentences (parataxis). Every paragraph must contrast very short 4–6 word sentences (e.g. "Nobody was laid off.", "The team beat that target.", "Onboarding scales by experience.") directly against 30–40 word multi-clause sentences joined by semicolons, "because", "while", or "although". Never put 3 sentences of similar word count in a row.
+2. Natural sentence-length variation (avoid parataxis): do NOT write strings of medium 12–18 word sentences back to back. Mix sentence lengths the way a sharp colleague writing a briefing note would — an occasional short, punchy sentence next to a longer one with a subordinate clause ("because", "while", "although") or a semicolon. Never put 3+ sentences of similar word count in a row. A short sentence must still carry real information (a fact, a figure, a named outcome) — never a contentless filler stub like "Routine matters here.", "Pay data remains scarce.", "Coaching costs nothing.", "Real submissions replace guesswork.", or "Outside bodies took note." Delete any sentence that could be cut without losing a fact.
 3. Natural human punctuation: include 3 or 4 natural semicolons (`;`) to join related clauses into longer 30–40 word sentences, plus 2 or 3 brief parentheticals (`(...)`) across the full report; use zero em-dashes (`—`).
 4. Active voice & clean grammar: rewrite passive bloat into active human subjects (e.g. "Managers check in informally during onboarding rather than at set 30-, 60-, and 90-day points.").
 5. Banned words & phrases (0 occurrences allowed): delete or replace "Moving forward", "Looking ahead", "Going forward", "serves as", "acts as", "stands as", "functions as", "features" (use "has"/"is"), "immersive", "comprehensive", "end-to-end", "enablement", "experiential", "solid", "the panel", "commended", "delve", "foster", "fostering", "enhance", "enhanced", "enhancements", "furthermore", "moreover", "additionally", "systematically", "contextualise", "commencing", "robust", "holistic", "pivotal", "vital", "crucial", "showcase", "underscore", "highlight".
 6. Word repetition cap: use the word "structured" AT MOST ONCE in the entire prose (excluding quoted proper names like 'Structured Warmth'), and avoid repeating "across" or "framework" in every paragraph.
 7. Zero trailing ', [verb]-ing' glosses: never end a sentence with ", representing...", ", recording...", ", noting...", ", reaching...", ", providing...", ", aligning...", ", leaving...", ", allowing...", ", ensuring...", ", generating...", ", yielding...", or ", rebuilding...". Delete redundant tails or split into a short sentence.
-8. Advisory Conclusion (no recap callback, no "must"): in `conclusion`, do NOT echo the words from `executive_overview` and do NOT tell management what they "must" do. Combine one short 5-word sentence and one longer concrete sentence naming the practical next steps (for example, "Day-to-day execution is steady. Raising survey completion past 66.2% and logging 30/60/90-day check-ins are the practical next steps.").
+8. Advisory Conclusion (strengths first, no "must", no next-steps recap): `conclusion` must lead with the organisation's specific, demonstrated strengths and achievements (not a generic opener) — do NOT echo the wording of `executive_overview` verbatim, and do NOT tell management what they "must" do. Only add a second sentence naming a concrete next priority if it is not already a restatement of `suggested_next_steps` (for example, "Livrichy rebuilt its sales team from 5 to 65 agents while lifting 90-day retention to 89%. Raising survey completion past 66.2% is the clearest remaining gap.").
 """
 
 
@@ -791,7 +805,7 @@ def normalize_detected_presentations(data: dict) -> dict:
                 "index": idx,
                 "company_name": cname,
                 "presenter_name_and_designation": str(item.get("presenter_name_and_designation") or "Not specified").strip() or "Not specified",
-                "award_category": str(item.get("award_category") or "Not mentioned").strip() or "Not mentioned",
+                "award_category": config.resolve_official_category(str(item.get("award_category") or "").strip()),
                 "start_time": str(item.get("start_time") or "00:00").strip() or "00:00",
                 "end_time": str(item.get("end_time") or "").strip(),
                 "includes_qa": bool(item.get("includes_qa", True)),
@@ -845,7 +859,7 @@ def analyze_video(path: Path, ref: dict, focus_hint: str = "", isolated_segment:
         client,
         contents=[file_obj, prompt_text],
         response_schema=EHAReportAnalysis,
-        temperature=0.1,
+        temperature=0.0,
     )
 
     parsed = getattr(response, "parsed", None)

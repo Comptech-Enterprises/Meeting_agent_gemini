@@ -188,7 +188,7 @@ def _title_block(pdf: ReportPDF, company: str, logo_path: Path | None = None) ->
     pdf.set_xy(20, 11)
     pdf.font("B", 8.5)
     pdf.set_text_color(*EHA_YELLOW)
-    pdf.cell(0, 5, pdf.t("EHA | INSIGHTS & ANALYSIS REPORT"), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 5, pdf.t("EHA | Insights & Analysis Report"), new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_x(20)
     pdf.set_text_color(*OFFWHITE)
@@ -504,9 +504,9 @@ def build_pdf(analysis: dict, source_name: str, report_id: str, generated_at: da
     if is_available_detail(headcount):
         details.append(("Employee Headcount", headcount))
     if is_available_detail(established):
-        details.append(("Year Established", established))
+        details.append(("Year of Establishment", established))
     if is_available_detail(presenter):
-        details.append(("Presenter & Designation", presenter))
+        details.append(("Presenter Name & Designation", presenter))
     if details:
         _details_block(pdf, details)
 

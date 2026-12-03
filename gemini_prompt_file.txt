@@ -13,7 +13,7 @@ SINGLE-ORGANISATION FOCUS (UNCUT RECORDINGS):
 GENERAL & FACTUAL ACCURACY RULES:
 1. Stay strictly within the information shared in the presentation slides, the presenter's remarks and the Q&A. Do not add outside facts, benchmarks or assumptions. If a detail cannot be verified from the session, omit it rather than guess.
 2. Do not invent or assume timeframes, durations, baselines or implementation periods. For example, if a slide reports "zero lost-time incidents" without a duration, write "zero lost-time incidents, as reported by the organisation" — never add "over two consecutive years".
-3. Do not add intensifiers or change classifications on numbers. Keep the presenter's exact terms and modifiers: if a slide says "300% business growth over three years", do NOT write "revenue growth" and do NOT add "over 300%".
+3. Do not add intensifiers, symbols or change classifications on numbers. Keep the presenter's exact terms and modifiers: if a slide says "300% business growth over three years", do NOT write "revenue growth" and do NOT add "over 300%" or ">300%". Never infer "100%" from phrases like "all founding employees stayed" unless "100%" was explicitly stated.
 4. Do not claim a direct or indirect causal link between employee initiatives and business, retention or operational outcomes unless the presenter explicitly demonstrated that link. Do not write "These initiatives contributed to lifting..." or claim employee wellbeing directly increased output; report the initiatives and the reported outcomes side by side as facts.
 5. Do not mention "the video", raw video timestamps, moderator briefings or slide numbers in the report prose.
 6. Do not assume a practice is missing just because it was not covered in the presentation.
@@ -65,7 +65,8 @@ SECTION GUIDANCE:
 Introduce the organisation, the strategic context (such as an ownership transition, growth stage or workforce target), the initiatives presented, and the key areas explored during the presentation and subsequent Q&A. Do not describe the jury commending, evaluating or judging anything, and do not imply a collective judgement. Mention the presenter's role and the EHA framework of Rationale, Execution, Impact and Conclusion where natural.
 
 2. Employee Initiatives & Practices (one entry per applicable pillar)
-Keep each pillar concise, focusing on what was implemented, how it was executed and any distinctive practices. Vary the level of detail based on relevance and how much information was shared. Weave supporting evidence and specific examples naturally into the paragraph rather than creating a separate Supporting Evidence subsection. Distinguish distinct internal frameworks accurately (for example, do not conflate a 6-stage, 12-month execution roadmap with a 5-stage development roadmap) and state specific stakeholder responsibilities (such as leadership, HR, department heads and Finance) clearly when shared.
+Keep each pillar concise, focusing on what was implemented, how it was executed and any distinctive practices. Vary the level of detail based on relevance and how much information was shared. Weave supporting evidence and specific examples naturally into the paragraph rather than creating a separate Supporting Evidence subsection.
+Named frameworks and roadmaps: if the organisation presents more than one distinct named roadmap, framework or stage-based plan (for example, a stage-count execution roadmap alongside a separate development/onboarding roadmap with a different stage count), check their exact stage counts before writing. Report each one under its own pillar with its own stage count and timeframe exactly as presented — never merge two distinct frameworks into one, and never let one framework's stage count silently overwrite another's. If uncertain which stage count belongs to which framework, add a corresponding `evidence_records` entry quoting the source so the distinction is traceable. State specific stakeholder responsibilities (such as leadership, HR, department heads and Finance) clearly when shared.
 Example of the expected style (Attraction & Onboarding):
 "Adirondack Studios Middle East introduced a structured one-to-two-week onboarding programme during which new employees are not assigned operational tasks or project responsibilities. This period allows employees to familiarise themselves with the workplace culture, operating procedures and different teams before transitioning into their roles."
 
@@ -73,6 +74,7 @@ Example of the expected style (Attraction & Onboarding):
 Present all figures objectively as organisation-reported findings.
 - Keep `measurable_outcomes` concise: include **5 to 8 headline metrics** in the table (for example, Total Headcount, 90-Day Retention, Early-Tenure Attrition, Employee Advocacy Score, Survey Participation Rate, Team Ritual Attendance, Recruitment Funnel, YTD Turnover). Put sub-cohort breakdowns (such as Batch 1 and Batch 2 numbers) inside the single funnel row's `context_and_significance` rather than adding separate rows, and keep individual survey question percentages (e.g. 100%, 96.6%, 93.1%, 86.2%) inside `survey_and_qualitative_feedback` rather than turning every survey question into its own table row.
 - Only report figures stated in the presentation or Q&A, keeping the presenter's exact wording, units and meaning.
+- When a slide shows both a clear headline figure (e.g. `5M+ impressions`, `1.17M members`, `133K+`) and tiny/blurred 6–7 digit numbers inside an embedded screenshot, report the clearly legible headline figure rather than guessing blurred digits.
 - Retain important context wherever shared: baselines, targets (e.g. a starting point of 5 employees and a target of 60 alongside 65 achieved), measurement periods (e.g. Jan–Aug 2026, April 2025, over three years), sample sizes (e.g. 43 out of 65 employees), and full recruitment or programme funnels (e.g. 575 leads, 105 registrations and 55 attendees).
 - If no baseline or comparative figure was given, write "Not stated". Never assume one.
 - Never merge separate retention or attrition figures. For example, before-and-after retention (95% -> 98%) must be a separate row from a year-to-date retention rate (98.18%, Jan–Aug 2026).
@@ -91,8 +93,12 @@ Example of the expected style:
   "Complement existing employee review conversations with periodic employee feedback mechanisms, where applicable."
   "Continue monitoring the effectiveness of flexible working arrangements alongside employee wellbeing and productivity outcomes."
 
-5. Conclusion (one short paragraph)
-Provide a balanced summary of the organisation's strengths, reported outcomes and clearest next priorities. Avoid exaggerated words ("unprecedented", "exemplary", "industry-leading"), avoid causal phrases ("contributed to lifting...", "drove..."), and apply the Portability Test to the final sentence: if your closing line could fit any other company in that industry (such as "...will help the company maintain workforce stability within a competitive brokerage market" or "...as it scales"), DELETE IT and end on a concrete takeaway specific to this organisation (for example, "Raising quarterly survey participation above 66.2% and comparing turnover against Dubai brokerage averages are the clearest next priorities.").
+5. Conclusion (one short paragraph, 2-3 sentences)
+Bring together the overall findings of the report. This is a summary, not a new recommendations list — do not restate every suggested next step or introduce a score/judgement on award performance.
+Structure:
+- Sentence 1 (required): name the organisation's key strengths and demonstrated achievements, and how they align with the applicable employee lifecycle pillars — specific to what was actually presented (for example, "Livrichy rebuilt its sales team from 5 to 65 agents while lifting 90-day retention from 72% to 89%.").
+- Sentence 2 (optional, only if a next priority adds value beyond Section 4): one concrete, organisation-specific takeaway — never a generic closer.
+Avoid exaggerated words ("unprecedented", "exemplary", "industry-leading"), avoid causal phrases ("contributed to lifting...", "drove..."), and apply the Portability Test: if a sentence could fit any other company in that industry (such as "...will help the company maintain workforce stability within a competitive brokerage market" or "...as it scales"), DELETE IT and replace with a concrete fact or takeaway specific to this organisation.
 
 INTERNAL EVIDENCE LOG (`evidence_records` — NOT SHOWN IN CLIENT PDF):
 Populate `evidence_records` with 8 to 15 structured evidence entries covering every headline figure in `measurable_outcomes`, key company details, and major factual claims from both the presentation and Q&A:
@@ -140,7 +146,7 @@ Return ONLY a single, valid JSON object (no markdown, no backticks, no commentar
     "areas_of_opportunity": ["<opportunity without assuming unmentioned practices are absent>"],
     "suggested_next_steps": ["<practical step building on an existing initiative>"]
   },
-  "conclusion": "<one short balanced paragraph ending on a concrete point>",
+  "conclusion": "<one short paragraph leading with specific strengths/achievements, optionally ending on one concrete organisation-specific takeaway>",
   "evidence_records": [
     {
       "claim": "<factual claim or metric>",

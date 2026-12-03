@@ -194,3 +194,12 @@ def test_polish_report_prose_merges_and_falls_back_safely():
     # Fail-safe fallback returns original analysis untouched
     fallback = polish_report_prose(_FakeClient(should_fail=True), "gemini-3.8-flash", orig)
     assert fallback == orig
+
+
+def test_flags_telegraphic_filler_stubs():
+    bad = _clean_analysis()
+    bad["pillars_analysis"][0]["initiatives_and_practices"] = (
+        "Routine matters here. New starters complete a two-week induction. Nobody was laid off."
+    )
+    warnings = quality_check(bad)
+    assert any("filler stub" in w.lower() for w in warnings)

@@ -188,3 +188,38 @@ def test_flags_duplicates_contradictions_causal_leaps_and_metadata_confusion():
     assert "conflicting figures" in joined
     assert "causal relationship" in joined
     assert "cross-section metric repetition" in joined
+
+
+def test_long_number_grounding_and_shorthand_expansion():
+    a = _supported_sample()
+    a["transcript"] = (
+        "Presenter: We reached 5M+ impressions, 133K+ followers, ~2,000 salary submissions, "
+        "and a one hour recess break."
+    )
+    a["key_findings_and_impact"]["measurable_outcomes"] = [
+        {
+            "metric_name": "LinkedIn Impressions",
+            "baseline_or_previous": "Not stated",
+            "achieved_result": "5,172,293 impressions (5M+)",
+            "context_and_significance": "Trailing 12 months.",
+        },
+        {
+            "metric_name": "Salary Data Points",
+            "baseline_or_previous": "Not stated",
+            "achieved_result": "~2,000 submissions",
+            "context_and_significance": "Collected from professionals.",
+        },
+        {
+            "metric_name": "Recess Period",
+            "baseline_or_previous": "Not stated",
+            "achieved_result": "1 Hour",
+            "context_and_significance": "Daily break.",
+        },
+    ]
+    rep = validate_and_filter_evidence(a)
+    outcomes = a["key_findings_and_impact"]["measurable_outcomes"]
+    # 5,172,293 (unverified) collapses cleanly to 5M+ impressions; ~2,000 is untouched
+    assert outcomes[0]["achieved_result"] == "5M+ impressions"
+    assert outcomes[1]["achieved_result"] == "~2,000 submissions"
+    # "one hour" in transcript satisfies "1 Hour" without a false numerical warning
+    assert not any("Recess Period" in w for w in rep["warnings"])
