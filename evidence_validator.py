@@ -27,6 +27,11 @@ _WORD_NUM_RE = re.compile(r"\b(" + "|".join(_WORD_NUMS) + r")\b", re.IGNORECASE)
 # model-side fabrication/drift across runs (observed: HR Minds LinkedIn impressions differed
 # 5,007,834 vs 5,172,293 between two generations of the same recording). Percentages and small
 # counts are excluded deliberately — this only targets high-precision absolute figures.
+_WORD_NUMS = {
+    "zero": "0", "no": "0", "one": "1", "two": "2", "three": "3", "four": "4",
+    "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+}
+_SHORTHAND_NUM_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*([km])\b", re.IGNORECASE)
 _LONG_NUM_RE = re.compile(r"\b(?:\d{2,3}(?:,\d{3})+|\d{1,3}(?:,\d{3}){2,}|\d{5,})\b")
 _ADDED_MODIFIER_RE = re.compile(r"(?:\b(?:over|more\s+than|exceeding)\s+|>)(\d+(?:\.\d+)?%?)", re.IGNORECASE)
 _UNVERIFIED_DURATION_RE = re.compile(
@@ -115,20 +120,29 @@ def _extract_norm_nums(text: str) -> set[str]:
 
 
 def _soften_unverifiable_long_numbers(text: str, corpus_nums: set[str]) -> tuple[str, bool]:
-    """Replace long precise numbers not found verbatim in the evidence corpus with a safe,
-    non-fabricated phrase. Returns (possibly-edited text, whether anything was changed)."""
-    changed = False
+    """Soften non-round 5+ digit numbers not found verbatim in the evidence corpus.
 
-    def _sub(m: re.Match) -> str:
-        nonlocal changed
-        norm = _norm_num(m.group(0))
-        if norm and norm not in corpus_nums:
-            changed = True
-            return "the reported figure"
-        return m.group(0)
+    If a rounded headline exists in parentheses (e.g. '5,172,293 impressions (5M+)'),
+    collapse cleanly to '5M+ impressions'. Otherwise replace with a clean phrase.
+    """
+    raw = text or ""
+    unverified = [
+        m.group(0)
+        for m in _LONG_NUM_RE.finditer(raw)
+        if (n := _norm_num(m.group(0))) and n not in corpus_nums and not n.endswith("000")
+    ]
+    if not unverified:
+        return raw, False
 
-    new_text = _LONG_NUM_RE.sub(_sub, text or "")
-    return new_text, changed
+    paren_m = re.search(r"\(([^)]*\b\d+(?:\.\d+)?[KM]\+?[^)]*)\)", raw, re.IGNORECASE)
+    if paren_m:
+        headline = paren_m.group(1).strip()
+        cleaned = re.sub(r"\s*\([^)]*\)", "", raw).strip()
+        for bad in unverified:
+            cleaned = cleaned.replace(bad, headline, 1)
+        return cleaned, True
+
+    return "Reported figure (exact digits unverified)", True
 
 
 def _metric_base_key(name: str) -> str:

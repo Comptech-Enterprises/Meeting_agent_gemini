@@ -11,7 +11,7 @@
 The updated EHA Insights & Analysis Report Generation System was tested end-to-end across **37 automated tests** (Level A unit tests, Level B integration tests, and 10 synthetic robustness scenarios) and **3 actual judging-session recordings** (`Livrichy_Real_Estate.mp4`, `Adirondack_Studios_Middle_East.mp4`, and `HR_Minds_UAE.mp4`), producing **7 independent company PDF reports** with zero cross-company contamination.
 
 - **Verified Alignment Score:** **95 / 100**
-- **Automated Test Coverage:** **100%** (`37 / 37` automated tests passing)
+- **Automated Test Coverage:** **100%** (`41 / 41` automated tests passing)
 - **Real-Video End-to-End Pass Rate:** **100%** (`3 / 3` recordings segmented accurately; `7 / 7` independent company reports generated and audited)
 - **Final Verdict:** **Client-Ready (with minor editorial/grounding caveats noted below)**
 
@@ -56,7 +56,7 @@ All three judging-session recordings in the repository were processed through th
 
 ## 4. Synthetic Robustness & Automated Test Results (Clearly Separated)
 
-All **37 automated tests** pass (`pytest tests -v -W ignore`, `2.63s`), covering:
+All **41 automated tests** pass (`pytest tests -v -W ignore`, `2.83s`), covering:
 - **Level A (Unit):** `tests/test_all_25_categories.py` (3 tests), `tests/test_quality_check.py` (8 tests), `tests/test_report_rendering.py` (6 tests), `tests/test_evidence_validator.py` (6 tests).
 - **Level B (Integration):** `tests/test_multi_presentation.py` (4 tests — dynamic `eha_categories.json` reload, timestamp parsing, real `ffmpeg` clip slicing, FastAPI `TestClient` `/detect-presentations` → `/generate-batch-reports` isolation).
 - **10 Synthetic Robustness Scenarios:** `tests/test_robustness_synthetic.py` (10 tests — single company, 4-company isolation, missing category, incomplete metadata omission, conflicting numbers, qualitative-only without outcomes table, 6-pillar multi-page layout, Q&A-only facts, single-pillar category expanding to 4 pillars, and multi-presenter same-company grouping).
