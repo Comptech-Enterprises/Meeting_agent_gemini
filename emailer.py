@@ -31,19 +31,17 @@ def is_valid_email(addr: str) -> bool:
 def _bodies(company: str, report_id: str, source_name: str) -> tuple[str, str]:
     text = (
         "Hello,\n\n"
-        f"Your Employee Happiness Awards Insights & Analysis Report for \"{company}\" is attached as a PDF.\n\n"
-        f"Report ID: {report_id}\n"
-        f"Session Source: {source_name or 'Judging Session'}\n\n"
-        "This email was sent automatically by the Employee Happiness Awards platform.\n"
+        f"Here is the Employee Happiness Awards Insights & Analysis Report for {company}.\n\n"
+        f"Source: {source_name or 'Presentation recording'}\n\n"
+        "The complete report is attached as a PDF.\n"
     )
     h = lambda s: html.escape(str(s))
     page = (
-        "<div style=\"font-family:Arial,sans-serif;color:#111827;line-height:1.5\">"
+        "<div style=\"font-family:Arial,sans-serif;color:#1e293b;line-height:1.6\">"
         "<p>Hello,</p>"
-        f"<p>Your Employee Happiness Awards Insights & Analysis Report for <strong>{h(company)}</strong> is attached as a PDF.</p>"
-        f"<p style=\"color:#6b7280;font-size:13px\">Report ID: {h(report_id)}<br>"
-        f"Session Source: {h(source_name or 'Judging Session')}</p>"
-        "<p style=\"color:#6b7280;font-size:13px\">This email was sent automatically by the Employee Happiness Awards platform.</p></div>"
+        f"<p>Here is the Employee Happiness Awards Insights & Analysis Report for <strong>{h(company)}</strong>.</p>"
+        f"<p style=\"color:#64748b;font-size:13px\">Source: {h(source_name or 'Presentation recording')}</p>"
+        "<p style=\"color:#64748b;font-size:13px\">The complete report is attached as a PDF.</p></div>"
     )
     return text, page
 

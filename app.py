@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import uvicorn
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -25,7 +25,16 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import config
 from emailer import EmailError, is_valid_email, send_report
 from gemini_client import ConfigError, GeminiProcessingError
-from pipeline import run_pipeline, run_pipeline_s3, safe_delete_temp
+from pipeline import (
+    cleanup_session,
+    resolve_session_video,
+    run_batch_pipeline,
+    run_detect_presentations,
+    run_pipeline,
+    run_pipeline_s3,
+    safe_delete_temp,
+    stage_session_video,
+)
 import s3_client
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -79,6 +88,7 @@ def app_config() -> dict:
         "s3_enabled": config.S3_ENABLED,
         "max_upload_mb": config.MAX_UPLOAD_MB,
         "allowed_extensions": sorted(list(config.VIDEO_EXTENSIONS)),
+        "categories": [c["name"] for c in config.EHA_CONFIRMED_CATEGORIES],
     }
 
 
@@ -123,6 +133,7 @@ class S3AbortRequest(BaseModel):
 class S3AnalyzeRequest(BaseModel):
     key: str
     original_filename: str
+    focus_hint: str = ""
 
 
 @app.post("/s3/initiate-upload")
@@ -174,6 +185,38 @@ def s3_abort_upload(req: S3AbortRequest):
     return {"status": "success", "message": "Upload aborted."}
 
 
+def _format_report_payload(result: dict, original_name: str) -> dict:
+    analysis = result["analysis"]
+    payload = {
+        "status": "success",
+        "report_id": result["report_id"],
+        "generated_at": result["generated_at"],
+        "company": result["company"],
+        "category": result.get("category") or analysis.get("company_category", "Not mentioned"),
+        "source_file": original_name,
+        "company_info": analysis.get("company_info", {}),
+        "multiple_presentations_detected": analysis.get("multiple_presentations_detected", ""),
+        "executive_overview": analysis.get("executive_overview") or analysis.get("summary", ""),
+        "pillars_analysis": analysis.get("pillars_analysis", []),
+        "key_findings_and_impact": analysis.get("key_findings_and_impact", {}),
+        "feedback_and_next_steps": analysis.get("feedback_and_next_steps", {}),
+        "conclusion": analysis.get("conclusion", ""),
+        "analysis": analysis,
+        "meta": {
+            "duration": analysis.get("video_duration", ""),
+            "language": analysis.get("language", ""),
+        },
+        "summary": analysis.get("executive_overview") or analysis.get("summary", ""),
+        "timeline": analysis.get("timeline", []),
+        "qa": analysis.get("qa", []),
+        "transcript": analysis.get("transcript", ""),
+        "pdf_base64": result["pdf_base64"],
+    }
+    if "segment" in result:
+        payload["segment"] = result["segment"]
+    return payload
+
+
 @app.post("/analyze-s3-video")
 async def analyze_s3_video(req: S3AnalyzeRequest):
     if not config.S3_ENABLED:
@@ -184,32 +227,9 @@ async def analyze_s3_video(req: S3AnalyzeRequest):
         return error(400, f"Unsupported file type '{ext}'. Allowed: {', '.join(sorted(config.VIDEO_EXTENSIONS))}")
 
     try:
-        result = await run_in_threadpool(run_pipeline_s3, req.key, original_name, False)
-        analysis = result["analysis"]
-        return {
-            "status": "success",
-            "report_id": result["report_id"],
-            "generated_at": result["generated_at"],
-            "company": result["company"],
-            "category": result.get("category") or analysis.get("company_category", "Not mentioned"),
-            "source_file": original_name,
-            "company_info": analysis.get("company_info", {}),
-            "executive_overview": analysis.get("executive_overview") or analysis.get("summary", ""),
-            "pillars_analysis": analysis.get("pillars_analysis", []),
-            "key_findings_and_impact": analysis.get("key_findings_and_impact", {}),
-            "feedback_and_next_steps": analysis.get("feedback_and_next_steps", {}),
-            "conclusion": analysis.get("conclusion", ""),
-            "analysis": analysis,
-            "meta": {
-                "duration": analysis.get("video_duration", ""),
-                "language": analysis.get("language", ""),
-            },
-            "summary": analysis.get("executive_overview") or analysis.get("summary", ""),
-            "timeline": analysis.get("timeline", []),
-            "qa": analysis.get("qa", []),
-            "transcript": analysis.get("transcript", ""),
-            "pdf_base64": result["pdf_base64"],
-        }
+        hint = (req.focus_hint or "").strip()[:200]
+        result = await run_in_threadpool(run_pipeline_s3, req.key, original_name, False, hint)
+        return _format_report_payload(result, original_name)
     except ValueError as exc:
         return error(400, str(exc))
     except ConfigError as exc:
@@ -223,8 +243,22 @@ async def analyze_s3_video(req: S3AnalyzeRequest):
         return error(500, f"Unexpected error: {exc}")
 
 
+async def _stream_upload_to_temp(file: UploadFile, temp_path: Path) -> int:
+    max_bytes = config.MAX_UPLOAD_MB * 1024 * 1024
+    size = 0
+    with temp_path.open("wb") as out:
+        while chunk := await file.read(CHUNK):
+            size += len(chunk)
+            if size > max_bytes:
+                raise ValueError(f"File exceeds the {config.MAX_UPLOAD_MB} MB limit.")
+            out.write(chunk)
+    if size == 0:
+        raise ValueError("The uploaded file is empty.")
+    return size
+
+
 @app.post("/generate-report")
-async def generate_report(file: UploadFile = File(...)):
+async def generate_report(file: UploadFile = File(...), focus_hint: str = Form("")):
     original_name = Path(file.filename or "video.mp4").name
     ext = Path(original_name).suffix.lower()
     if ext not in config.VIDEO_EXTENSIONS:
@@ -232,46 +266,13 @@ async def generate_report(file: UploadFile = File(...)):
                           f"{', '.join(sorted(config.VIDEO_EXTENSIONS))}")
 
     temp_path = config.TEMP_DIR / f"{uuid.uuid4().hex}{ext}"
-    max_bytes = config.MAX_UPLOAD_MB * 1024 * 1024
     try:
-        # Stream the upload to temp/ in chunks (unique name per request).
-        size = 0
-        with temp_path.open("wb") as out:
-            while chunk := await file.read(CHUNK):
-                size += len(chunk)
-                if size > max_bytes:
-                    raise ValueError(f"File exceeds the {config.MAX_UPLOAD_MB} MB limit.")
-                out.write(chunk)
-        if size == 0:
-            raise ValueError("The uploaded file is empty.")
+        size = await _stream_upload_to_temp(file, temp_path)
         log.info("Received %s (%.1f MB) -> %s", original_name, size / 1e6, temp_path.name)
 
-        result = await run_in_threadpool(run_pipeline, temp_path, original_name, False)
-        analysis = result["analysis"]
-        return {
-            "status": "success",
-            "report_id": result["report_id"],
-            "generated_at": result["generated_at"],
-            "company": result["company"],
-            "category": result.get("category") or analysis.get("company_category", "Not mentioned"),
-            "source_file": original_name,
-            "company_info": analysis.get("company_info", {}),
-            "executive_overview": analysis.get("executive_overview") or analysis.get("summary", ""),
-            "pillars_analysis": analysis.get("pillars_analysis", []),
-            "key_findings_and_impact": analysis.get("key_findings_and_impact", {}),
-            "feedback_and_next_steps": analysis.get("feedback_and_next_steps", {}),
-            "conclusion": analysis.get("conclusion", ""),
-            "analysis": analysis,
-            "meta": {
-                "duration": analysis.get("video_duration", ""),
-                "language": analysis.get("language", ""),
-            },
-            "summary": analysis.get("executive_overview") or analysis.get("summary", ""),
-            "timeline": analysis.get("timeline", []),
-            "qa": analysis.get("qa", []),
-            "transcript": analysis.get("transcript", ""),
-            "pdf_base64": result["pdf_base64"],
-        }
+        hint = (focus_hint or "").strip()[:200]
+        result = await run_in_threadpool(run_pipeline, temp_path, original_name, False, hint)
+        return _format_report_payload(result, original_name)
     except ValueError as exc:
         return error(400, str(exc))
     except ConfigError as exc:
@@ -286,6 +287,176 @@ async def generate_report(file: UploadFile = File(...)):
     finally:
         await file.close()
         safe_delete_temp(temp_path)  # no-op if the pipeline already removed it
+
+
+# --- Multi-Presentation Detection & Independent Batch Generation -------------
+class BatchSegmentItem(BaseModel):
+    include: bool = True
+    company_name: str = ""
+    presenter_name_and_designation: str = ""
+    award_category: str = ""
+    start_time: str = "00:00"
+    end_time: str = ""
+    user_edited: bool = False
+
+
+class BatchGenerateRequest(BaseModel):
+    session_id: str
+    segments: list[BatchSegmentItem]
+
+
+class SessionDiscardRequest(BaseModel):
+    session_id: str
+
+
+@app.post("/detect-presentations")
+async def detect_presentations_endpoint(file: UploadFile = File(...)):
+    original_name = Path(file.filename or "video.mp4").name
+    ext = Path(original_name).suffix.lower()
+    if ext not in config.VIDEO_EXTENSIONS:
+        return error(400, f"Unsupported file type '{ext or 'unknown'}'. Allowed: "
+                          f"{', '.join(sorted(config.VIDEO_EXTENSIONS))}")
+
+    temp_path = config.TEMP_DIR / f"{uuid.uuid4().hex}{ext}"
+    session_id: str | None = None
+    try:
+        size = await _stream_upload_to_temp(file, temp_path)
+        session_id, staged_path = stage_session_video(temp_path, original_name)
+        log.info("Staged %s (%.1f MB) as session %s for presentation detection", original_name, size / 1e6, session_id)
+
+        detected = await run_in_threadpool(run_detect_presentations, staged_path, False)
+        return {
+            "status": "success",
+            "session_id": session_id,
+            "source_file": original_name,
+            "presentations": detected["presentations"],
+            "total_duration": detected.get("total_duration", ""),
+            "notes": detected.get("notes", ""),
+            "needs_manual_review": detected.get("needs_manual_review", True),
+            "categories": [c["name"] for c in config.EHA_CONFIRMED_CATEGORIES],
+        }
+    except ValueError as exc:
+        if session_id:
+            cleanup_session(session_id)
+        return error(400, str(exc))
+    except ConfigError as exc:
+        if session_id:
+            cleanup_session(session_id)
+        return error(500, str(exc))
+    except TimeoutError as exc:
+        if session_id:
+            cleanup_session(session_id)
+        return error(504, str(exc))
+    except GeminiProcessingError as exc:
+        if session_id:
+            cleanup_session(session_id)
+        return error(502, str(exc))
+    except Exception as exc:
+        if session_id:
+            cleanup_session(session_id)
+        log.exception("Unexpected error during presentation detection")
+        return error(500, f"Unexpected error: {exc}")
+    finally:
+        await file.close()
+        safe_delete_temp(temp_path)
+
+
+@app.post("/detect-s3-presentations")
+async def detect_s3_presentations_endpoint(req: S3AnalyzeRequest):
+    if not config.S3_ENABLED:
+        return error(503, "AWS S3 storage is not configured on the server.")
+    original_name = Path(req.original_filename or "video.mp4").name
+    ext = Path(original_name).suffix.lower()
+    if ext not in config.VIDEO_EXTENSIONS:
+        return error(400, f"Unsupported file type '{ext}'. Allowed: {', '.join(sorted(config.VIDEO_EXTENSIONS))}")
+
+    temp_path = config.TEMP_DIR / f"{uuid.uuid4().hex}{ext}"
+    session_id: str | None = None
+    try:
+        def _dl_and_stage():
+            s3_client.download_s3_to_temp(req.key, temp_path)
+            return stage_session_video(temp_path, original_name)
+
+        session_id, staged_path = await run_in_threadpool(_dl_and_stage)
+        detected = await run_in_threadpool(run_detect_presentations, staged_path, False)
+        return {
+            "status": "success",
+            "session_id": session_id,
+            "source_file": original_name,
+            "presentations": detected["presentations"],
+            "total_duration": detected.get("total_duration", ""),
+            "notes": detected.get("notes", ""),
+            "needs_manual_review": detected.get("needs_manual_review", True),
+            "categories": [c["name"] for c in config.EHA_CONFIRMED_CATEGORIES],
+        }
+    except ValueError as exc:
+        if session_id:
+            cleanup_session(session_id)
+        return error(400, str(exc))
+    except ConfigError as exc:
+        if session_id:
+            cleanup_session(session_id)
+        return error(500, str(exc))
+    except TimeoutError as exc:
+        if session_id:
+            cleanup_session(session_id)
+        return error(504, str(exc))
+    except GeminiProcessingError as exc:
+        if session_id:
+            cleanup_session(session_id)
+        return error(502, str(exc))
+    except Exception as exc:
+        if session_id:
+            cleanup_session(session_id)
+        log.exception("Unexpected error detecting S3 presentations")
+        return error(500, f"Unexpected error: {exc}")
+    finally:
+        safe_delete_temp(temp_path)
+        await run_in_threadpool(s3_client.delete_s3_object, req.key)
+
+
+@app.post("/generate-batch-reports")
+async def generate_batch_reports_endpoint(req: BatchGenerateRequest):
+    try:
+        video_path, original_name = resolve_session_video(req.session_id)
+    except ValueError as exc:
+        return error(400, str(exc))
+
+    try:
+        seg_dicts = [s.model_dump() for s in req.segments]
+        results = await run_in_threadpool(
+            run_batch_pipeline,
+            video_path,
+            original_name,
+            seg_dicts,
+            False,
+            True,
+        )
+        reports = [_format_report_payload(r, original_name) for r in results]
+        return {
+            "status": "success",
+            "count": len(reports),
+            "reports": reports,
+        }
+    except ValueError as exc:
+        return error(400, str(exc))
+    except ConfigError as exc:
+        return error(500, str(exc))
+    except TimeoutError as exc:
+        return error(504, str(exc))
+    except GeminiProcessingError as exc:
+        return error(502, str(exc))
+    except Exception as exc:
+        log.exception("Unexpected error during batch report generation")
+        return error(500, f"Unexpected error: {exc}")
+    finally:
+        cleanup_session(req.session_id)
+
+
+@app.post("/discard-session")
+def discard_session_endpoint(req: SessionDiscardRequest):
+    cleanup_session(req.session_id)
+    return {"status": "success"}
 
 
 class SendRequest(BaseModel):

@@ -6,7 +6,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR))
 
 import config
-from config import EHA_CONFIRMED_CATEGORIES, get_applicable_pillars, EHA_LIFECYCLE_PILLARS
+from config import EHA_CONFIRMED_CATEGORIES, get_applicable_pillars, EHA_LIFECYCLE_PILLARS, resolve_official_category
 
 
 def test_all_25_exact_names():
@@ -31,7 +31,7 @@ def test_quote_and_dash_variations():
     print("\n--- Testing quote and dash variations ---")
     test_cases = [
         # Curly vs straight quote
-        ("Most Supportive 'Return to Work' Program", ["Attraction & Onboarding", "Learning & Growth", "Well-being", "Culture"]),
+        ("Most Supportive 'Return to Work' Program", ["Attraction & Onboarding", "Learning & Growth", "Well-being", "Culture", "Retention & Exit"]),
         ("Best 'Women-in-Leadership' Program", ["Leadership & Strategy", "Culture", "Learning & Growth"]),
         ("Best Women-in-Leadership Program", ["Leadership & Strategy", "Culture", "Learning & Growth"]),
         # Hyphens vs en-dash
@@ -39,7 +39,7 @@ def test_quote_and_dash_variations():
         ("Best Company to Work For - Medium", EHA_LIFECYCLE_PILLARS),
         ("Best Company to Work For - Small", EHA_LIFECYCLE_PILLARS),
         # Without (New Category) tag
-        ("Excellence in Emiratization", ["Attraction & Onboarding", "Learning & Growth", "Leadership & Strategy", "Culture"]),
+        ("Excellence in Emiratization", ["Attraction & Onboarding", "Learning & Growth", "Leadership & Strategy", "Culture", "Retention & Exit"]),
         ("Best Workplace for Gen Z", ["Culture", "Well-being", "Learning & Growth", "Attraction & Onboarding"]),
         # Common acronyms
         ("Best L&D Strategy", ["Learning & Growth", "Leadership & Strategy"]),
@@ -62,8 +62,31 @@ def test_fallback():
     print("  [PASS] Fallback safely returns all 6 pillars")
 
 
+def test_resolve_official_category_exact_and_alias():
+    """Official names and known aliases must resolve/pass through unchanged."""
+    assert resolve_official_category("Best Community Impact Initiative") == "Best Community Impact Initiative"
+    assert resolve_official_category("best community impact initiative") == "Best Community Impact Initiative"
+    assert resolve_official_category("Best Use of Social Media for Hiring") == "Best Use of Social Media for Hiring"
+    assert resolve_official_category("Best Company to Work For - Medium") == "Best Company to Work For – Medium"
+    assert resolve_official_category(None) == "Not mentioned"
+    assert resolve_official_category("") == "Not mentioned"
+    assert resolve_official_category("Not mentioned") == "Not mentioned"
+
+
+def test_resolve_official_category_blanks_hallucinated_names():
+    """A category-shaped phrase lifted from an org's own motto (not a real EHA category)
+    must be blanked to 'Not mentioned' rather than printed verbatim in the client PDF."""
+    assert resolve_official_category("Rise to Success Award") == "Not mentioned"
+    assert resolve_official_category("Excellence in Customer Service Award") == "Not mentioned"
+    assert resolve_official_category("HR") == "Not mentioned"
+    assert resolve_official_category("Leadership") == "Not mentioned"
+    assert resolve_official_category("Best") == "Not mentioned"
+
+
 if __name__ == "__main__":
     test_all_25_exact_names()
     test_quote_and_dash_variations()
     test_fallback()
+    test_resolve_official_category_exact_and_alias()
+    test_resolve_official_category_blanks_hallucinated_names()
     print("\nALL 25 CATEGORY RESOLUTION TESTS PASSED WITH 100% COVERAGE!")

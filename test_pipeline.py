@@ -39,6 +39,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--email", metavar="ADDRESS", help="Email the generated PDF to this address.")
     parser.add_argument("--video", type=Path, help="Video to use (default: first video in project root).")
+    parser.add_argument("--focus", default="", help="Optional company or time segment to focus on (for uncut multi-company videos).")
     args = parser.parse_args()
 
     if args.email and not is_valid_email(args.email):
@@ -55,7 +56,7 @@ def main() -> int:
     print(f"Model: {config.GEMINI_MODEL}\n")
 
     try:
-        result = run_pipeline(temp_copy, original.name, keep_pdf=True)
+        result = run_pipeline(temp_copy, original.name, keep_pdf=True, focus_hint=args.focus)
     except Exception as exc:
         print(f"\nPIPELINE FAILED: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
@@ -63,6 +64,12 @@ def main() -> int:
     print("\n================ PARSED JSON ================")
     print(json.dumps(result["analysis"], indent=2, ensure_ascii=False))
     print("=============================================\n")
+    warnings = result["analysis"].get("quality_warnings") or []
+    if warnings:
+        print("QUALITY WARNINGS:")
+        for w in warnings:
+            print(f"  - {w}")
+        print()
     print(f"PDF kept at: {result['pdf_path']}")
 
     if args.email:
