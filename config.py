@@ -54,7 +54,7 @@ MAX_ATTACHMENT_MB = 5
 SEND_LIMIT_PER_MINUTE = 10
 
 # --- Uploads -----------------------------------------------------------------
-MAX_UPLOAD_MB = 500
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "5120"))
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".mkv", ".avi"}
 VIDEO_MIME_TYPES = {
     ".mp4": "video/mp4",
